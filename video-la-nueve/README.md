@@ -25,7 +25,7 @@ Cada clip se usa una sola vez y se quitaron tomas que se parecían entre sí (08
 - Audio de los inserts al **50 %**.
 - El logo (PNG con transparencia) no se usa en el montaje, solo en la placa final.
 
-## Render
+## Render (Lugares 3: `edl_lugares3.json`, valor por defecto de `--edl`)
 ```bash
 python3 ritmo.py musica.mp3 --json ritmo.json
 python3 montaje.py --clips <carpeta_clips> --music musica.mp3 --ritmo ritmo.json --logo logo_la_nueve.png --out la_nueve_10s.mp4
@@ -37,3 +37,24 @@ python3 montaje.py --clips <carpeta_clips> --music musica.mp3 --ritmo ritmo.json
 virado fuerte al verde (duotono #15372D → #A0C0AF al 90 %) y con el **logo de La Nueve en negro** sobre la pared, dentro del recorte 3:4 de la grilla.
 Subirla como **Portada** del Reel (Editar portada → Agregar desde el carrete).
 El video además abre con la toma 06 (mirando la pantalla), así ningún preview queda negro.
+
+---
+
+# Efimerart 27/11 · montaje de 10 s
+
+Misma lógica que Lugares 3 (`edl_efimerart.json`): *Familiar* desde 2:17,3, 117 BPM, solo negras y blancas,
+cada clip una sola vez y sin tomas parecidas, tono #15372D, final con el logo fundiendo al verde puro.
+
+| Compás | Figuras | Clips |
+|---|---|---|
+| 1 | 2 blancas | 05 (mirando las fotos) · 38 (frente a la obra proyectada) |
+| 2 | negra, negra, blanca | 25 (obra pintada) · 40 (cuadros) · 10 (manos del DJ) |
+| 3 | negra, negra, blanca | 37 (DJ) · 39 (risas) · 21 (baile) |
+| 4 | negra, negra, blanca | 02 · 11 · 06 (jardín, sigue bajo el logo y funde al verde) |
+
+- Contraste automático en clips con luma < 75 (en este caso, 06).
+- Portada: primer cuadro (05) con duotono verde y logo negro sobre la pared clara.
+
+```bash
+python3 montaje.py --edl edl_efimerart.json --clips <clips_efimerart> --music musica.mp3 --ritmo ritmo.json --logo logo_la_nueve.png --out efimerart_10s.mp4
+```

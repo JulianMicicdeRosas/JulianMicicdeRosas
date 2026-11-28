@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Montaje de 10 s "La Nueve - Lugares 3" (vertical 1080x1920), cortado a la grilla rítmica.
+"""Montajes de 10 s de La Nueve (vertical 1080x1920), cortados a la grilla rítmica.
 
 Uso:
   python3 ritmo.py musica.mp3 --json ritmo.json
   python3 montaje.py --clips DIR --music musica.mp3 --ritmo ritmo.json --logo logo.png \
-                     --out salida.mp4 [--music-at 137.5]
+                     --edl edl_lugares3.json --out salida.mp4 [--music-at 137.5]
 
 - La música entra en un primer tiempo de compás del medio del tema (cerca de --music-at),
   con fade-in y fade-out.
@@ -24,29 +24,38 @@ TINT = "0x15372D"  # verde de la imagen de referencia
 GRADE = ("colorbalance=rs=-0.08:gs=0.03:bs=0.01:rm=-0.06:gm=0.03:rh=-0.03:bh=-0.01,"
          "eq=saturation=0.85")
 TINT_OPACITY = 0.5
-COVER_AT = 6.0  # segundo del video usado como portada (toma 15, pared clara)
 COVER_TINT = 0.9  # intensidad del virado verde de la portada
 COVER_LIGHT = (160, 192, 175)  # tono de las luces en el duotono
-COVER_LOGO = (40, 420, 0.41)  # x, y, ancho relativo del logo negro sobre la pared
-
-# Cada compás = 8 corcheas. (clip, segundo de entrada, corcheas, punch-in)
-# Ritmo lento: solo negras (2 corcheas) y blancas (4). Cada clip se usa UNA sola vez,
-# y se evitan tomas que se parecen entre sí (08≈07, 18≈17, 20≈10).
-EDL = [
-    # 1 · apertura: el público mirando la pantalla (primer cuadro = portada en IG, con luz)
-    ("06", 2.0, 4, 0), ("07", 3.0, 4, 0),
-    # 2
-    ("05", 4.0, 2, 0), ("13", 3.5, 2, 0), ("09", 3.5, 4, 0),
-    # 3
-    ("16", 2.0, 2, 0), ("11", 2.5, 2, 0), ("15", 3.0, 4, 0),
-    # 4 · cierre hacia el logo
-    ("17", 2.0, 2, 0), ("01", 3.5, 2, 0), ("21", 5.0, 4, 0),
-]
-# Clips oscuros / pixelados (luma media < 75): más contraste y reducción de ruido suave.
-ENHANCE = {"07", "05", "13", "17", "21", "03", "04"}
 ENHANCE_FX = "hqdn3d=3:3:4:4,eq=contrast=1.28:brightness=0.03:gamma=1.08"
-assert sum(e[2] for e in EDL) == BARS * 8, "el EDL debe sumar BARS compases"
-assert len({e[0] for e in EDL}) == len(EDL), "cada clip se usa una sola vez"
+ENHANCE_LUMA = 75  # clips con luma media menor se consideran oscuros / pixelados
+
+# La secuencia de cada video vive en un JSON (ver edl_*.json):
+#   "edl": [[clip, segundo de entrada, corcheas, punch-in], ...]  (cada compás = 8 corcheas)
+#   "enhance": clips a los que se sube el contraste (si falta, se detecta por luma)
+#   "cover_at": segundo del video usado como portada
+#   "cover_logo": [x, y, ancho relativo] del logo negro en la portada
+EDL, ENHANCE, COVER_AT, COVER_LOGO = [], set(), 6.0, (40, 420, 0.41)
+
+
+def load_edl(path, clips_dir):
+    global EDL, ENHANCE, COVER_AT, COVER_LOGO
+    cfg = json.load(open(path))
+    EDL = [tuple(e) for e in cfg["edl"]]
+    assert sum(e[2] for e in EDL) == BARS * 8, "el EDL debe sumar BARS compases"
+    assert len({e[0] for e in EDL}) == len(EDL), "cada clip se usa una sola vez"
+    COVER_AT = cfg.get("cover_at", COVER_AT)
+    COVER_LOGO = tuple(cfg.get("cover_logo", COVER_LOGO))
+    if "enhance" in cfg:
+        ENHANCE = set(cfg["enhance"])
+    else:
+        ENHANCE = set()
+        for name, start, _, _ in EDL:
+            raw = subprocess.check_output(["ffmpeg", "-v", "error", "-ss", f"{start + 0.1:.2f}", "-i",
+                                           os.path.join(clips_dir, name + ".mp4"), "-frames:v", "1",
+                                           "-vf", "scale=270:480,format=gray", "-f", "rawvideo", "-"])
+            if np.frombuffer(raw, np.uint8).mean() < ENHANCE_LUMA:
+                ENHANCE.add(name)
+    print("clips con más contraste:", " ".join(sorted(ENHANCE)) or "ninguno")
 
 
 def downbeat_near(r, t):
@@ -66,7 +75,10 @@ def main():
     ap.add_argument("--ritmo", required=True)
     ap.add_argument("--music-at", type=float, default=137.5)
     ap.add_argument("--logo")
+    ap.add_argument("--edl", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                  "edl_lugares3.json"))
     a = ap.parse_args()
+    load_edl(a.edl, a.clips)
 
     r = json.load(open(a.ritmo))
     eighth = 30.0 / r["bpm"]
