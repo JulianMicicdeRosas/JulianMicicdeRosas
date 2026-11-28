@@ -30,7 +30,9 @@ ENHANCE_FX = "hqdn3d=3:3:4:4,eq=contrast=1.28:brightness=0.03:gamma=1.08"
 ENHANCE_LUMA = 75  # clips con luma media menor se consideran oscuros / pixelados
 
 # La secuencia de cada video vive en un JSON (ver edl_*.json):
-#   "edl": [[clip, segundo de entrada, corcheas, punch-in], ...]  (cada compás = 8 corcheas)
+#   "edl": [[clip, segundo de entrada, corcheas, punch-in], ...]  (cada compás = 8 corcheas;
+#           0.5 = semicorchea)
+#   "music_at": segundo aproximado del tema donde entra la música (se ajusta al downbeat)
 #   "enhance": clips a los que se sube el contraste (si falta, se detecta por luma)
 #   "cover_at": segundo del video usado como portada
 #   "cover_logo": [x, y, ancho relativo] del logo negro en la portada
@@ -45,6 +47,7 @@ def load_edl(path, clips_dir):
     assert len({e[0] for e in EDL}) == len(EDL), "cada clip se usa una sola vez"
     COVER_AT = cfg.get("cover_at", COVER_AT)
     COVER_LOGO = tuple(cfg.get("cover_logo", COVER_LOGO))
+    return cfg
     if "enhance" in cfg:
         ENHANCE = set(cfg["enhance"])
     else:
@@ -73,12 +76,14 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--music", required=True)
     ap.add_argument("--ritmo", required=True)
-    ap.add_argument("--music-at", type=float, default=137.5)
+    ap.add_argument("--music-at", type=float, default=None)
     ap.add_argument("--logo")
     ap.add_argument("--edl", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                   "edl_lugares3.json"))
     a = ap.parse_args()
-    load_edl(a.edl, a.clips)
+    cfg = load_edl(a.edl, a.clips)
+    if a.music_at is None:
+        a.music_at = cfg.get("music_at", 137.5)
 
     r = json.load(open(a.ritmo))
     eighth = 30.0 / r["bpm"]

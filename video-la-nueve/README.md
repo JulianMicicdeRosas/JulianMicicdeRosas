@@ -40,19 +40,22 @@ El video además abre con la toma 06 (mirando la pantalla), así ningún preview
 
 ---
 
-# Efimerart 27/11 · montaje de 10 s
+# Efimerart 27/11 · montaje vertiginoso de 10 s
 
-Misma lógica que Lugares 3 (`edl_efimerart.json`): *Familiar* desde 2:17,3, 117 BPM, solo negras y blancas,
-cada clip una sola vez y sin tomas parecidas, tono #15372D, final con el logo fundiendo al verde puro.
+Misma estética que Lugares 3 (tono #15372D, logo fundiendo al verde puro, portada verde con logo negro),
+pero con edición **vertiginosa**: **38 tomas distintas en 8,2 s**, en corcheas (0,26 s) y semicorcheas (0,13 s).
+
+- Música: *Familiar* desde **4:09,9**, el pico del tema (más ataques y energía), con fade-in y fade-out.
+- Cada clip se usa una sola vez; se descartan los casi iguales (41≈05, 43≈05, 13≈43, 12≈37, 19≈44, 33≈11).
 
 | Compás | Figuras | Clips |
 |---|---|---|
-| 1 | 2 blancas | 05 (mirando las fotos) · 38 (frente a la obra proyectada) |
-| 2 | negra, negra, blanca | 25 (obra pintada) · 40 (cuadros) · 10 (manos del DJ) |
-| 3 | negra, negra, blanca | 37 (DJ) · 39 (risas) · 21 (baile) |
-| 4 | negra, negra, blanca | 02 · 11 · 06 (jardín, sigue bajo el logo y funde al verde) |
+| 1 | 8 corcheas | 05 · 38 · 25 · 40 · 22 · 35 · 15 · 01 (la muestra) |
+| 2 | 5 corcheas + 6 semicorcheas | 10 · 37 · 34 · 44 · 21 · 39 · 26 · 29 · 02 · 11 · 17 (DJ y gente) |
+| 3 | 8 corcheas | 03 · 04 · 07 · 08 · 09 · 14 · 16 · 18 |
+| 4 | 8 semicorcheas + 2 corcheas + negra | 20 · 23 · 24 · 27 · 28 · 30 · 31 · 36 · 42 · 32 · 06 (sigue bajo el logo) |
 
-- Contraste automático en clips con luma < 75 (en este caso, 06).
+- Contraste automático en clips con luma < 75.
 - Portada: primer cuadro (05) con duotono verde y logo negro sobre la pared clara.
 
 ```bash
