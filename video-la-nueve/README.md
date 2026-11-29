@@ -47,7 +47,8 @@ pero con edición **vertiginosa**: **38 tomas distintas en 8,2 s**, en corcheas 
 
 - Música: *Familiar* desde **1:32,3**, el tramo con más movimiento rítmico (4,2 ataques/s, pulso marcado),
   con fade-in y fade-out. (El 4:09 tenía mucha energía pero acordes sostenidos: 2,2 ataques/s.)
-- Tonalización más verde que Lugares 3: contraste 0,84, saturación 0,85, capa verde al 62 %.
+- Tonalización igual a la portada: contraste 0,84, saturación 0,85, capa verde al 62 % y **duotono verde
+  de la portada en todo el video** (#15372D → #A0C0AF al 90 %; `"duotone": true`).
 - Cada clip se usa una sola vez; se descartan los casi iguales (41≈05, 43≈05, 13≈43, 12≈37, 19≈44, 33≈11).
 
 | Compás | Figuras | Clips |

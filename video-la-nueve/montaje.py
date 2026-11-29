@@ -37,7 +37,25 @@ ENHANCE_LUMA = 75  # clips con luma media menor se consideran oscuros / pixelado
 #   "cover_at": segundo del video usado como portada
 #   "cover_logo": [x, y, ancho relativo] del logo negro en la portada
 #   "contrast", "saturation", "tint_opacity": tonalización opcional (más verde, menos contraste)
+#   "duotone": true aplica a todo el video el virado verde de la portada
 EDL, ENHANCE, COVER_AT, COVER_LOGO = [], set(), 6.0, (40, 420, 0.41)
+
+
+DUOTONE = False  # aplicar al video el mismo virado verde que la portada
+
+
+def duotone_filter():
+    """Mismo duotono que la portada (sombras TINT, luces COVER_LIGHT, mezcla COVER_TINT), como
+    matriz de color + desplazamiento: out = (1-k)*img + k*(dark + (light-dark)*luma)."""
+    k, w = COVER_TINT, (0.299, 0.587, 0.114)
+    dark = [int(TINT[i:i + 2], 16) for i in (2, 4, 6)]
+    m, off = [], []
+    for c, ch in enumerate("rgb"):
+        span = (COVER_LIGHT[c] - dark[c]) / 255
+        for j, src in enumerate("rgb"):
+            m.append(f"{ch}{src}={(1 - k) * (c == j) + k * span * w[j]:.5f}")
+        off.append(f"{ch}='clip(val+{k * dark[c]:.3f},0,255)'")
+    return f"format=rgb24,colorchannelmixer={':'.join(m)},lutrgb={':'.join(off)}"
 
 
 def load_edl(path, clips_dir):
@@ -53,6 +71,8 @@ def load_edl(path, clips_dir):
     if "contrast" in cfg or "saturation" in cfg:
         GRADE += f",eq=contrast={cfg.get('contrast', 1.0)}:saturation={cfg.get('saturation', 1.0)}"
     TINT_OPACITY = cfg.get("tint_opacity", TINT_OPACITY)
+    global DUOTONE
+    DUOTONE = bool(cfg.get("duotone", False))
     return cfg
     if "enhance" in cfg:
         ENHANCE = set(cfg["enhance"])
@@ -112,7 +132,9 @@ def main():
                     f"setsar=1,fps={FPS},trim=end_frame={nf},setpts=PTS-STARTPTS,"
                     f"{ENHANCE_FX + ',' if name in ENHANCE else ''}{GRADE},format=gbrp[g{i}]")
         filt.append(f"color={TINT}:s={W}x{H}:r={FPS},format=gbrp[c{i}]")
-        filt.append(f"[g{i}][c{i}]blend=all_mode=screen:all_opacity={TINT_OPACITY}:shortest=1[t{i}]")
+        duo = f",{duotone_filter()}" if DUOTONE else ""
+        filt.append(f"[g{i}][c{i}]blend=all_mode=screen:all_opacity={TINT_OPACITY}:shortest=1{duo},"
+                    f"format=gbrp[t{i}]")
 
     def insert_audio(i, d, fade_out=0.008):
         filt.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,atrim=duration={d:.4f},"
@@ -176,7 +198,8 @@ def main():
     dark = np.array([int(TINT[2:4], 16), int(TINT[4:6], 16), int(TINT[6:8], 16)]) / 255
     light = np.array(COVER_LIGHT) / 255
     lum = (img @ [0.299, 0.587, 0.114])[..., None]
-    img = img * (1 - COVER_TINT) + (dark + (light - dark) * lum) * COVER_TINT
+    k = 0.0 if DUOTONE else COVER_TINT  # si el video ya tiene el duotono, no se aplica dos veces
+    img = img * (1 - k) + (dark + (light - dark) * lum) * k
     tinted = os.path.splitext(a.out)[0] + "_portada_base.png"
     Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(tinted)
     cv = ["ffmpeg", "-y", "-v", "error", "-i", tinted]
