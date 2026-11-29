@@ -248,6 +248,16 @@ Cosas a saber para operar:
 - Al abrir: Resolume arranca con la última composición usada (no con `Mirador sala`), y OBS con la última escena. Hay que elegir `Mirador sala` y la escena `Mirador`.
 - Para trabajar en Resolume u OBS sin tapar del todo la ventana SALIDA no hace falta nada especial: la captura siguió andando con la SALIDA tapada.
 
+### Colores de Perú y revisión de proyectores (29/11/2026, tarde)
+
+- **Botón de colores de Perú:** tecla **P**, o el botón *Colores de Perú* arriba en la pestaña **Plantillas** y en *Proyección → Colorimetría*. Tiñe todo lo proyectado con un color por pared: Oeste rojo (#D91023), Norte blanco, Este rojo. Vale para cualquier plantilla; se vuelve a apretar para quitarlo y vuelve al modo de color que había. Se guarda en la sesión.
+- Por dentro es un modo nuevo de colorimetría, `bandas` (`P.color.bands` = un color por pared, `uCMode` 3 en `FS_COMP`). Las banderas están en `BANDERAS` (`js/core.js`): para sumar otro país alcanza con agregar una entrada; el botón aparece solo. En el panel se puede elegir el color de cada pared a mano.
+- Probado en el lienzo de Mirador (Oeste y Este en rojo, Norte en gris/blanco). **No se llegó a ver en las paredes:** en ese momento había gente armando otra obra y Resolume tenía otro contenido encima de la capa de Mirador.
+- **Proyectores, medidos con la cámara** (brillo de la zona de cada slice durante 90 s, con el contenido que había):
+  - Oeste 1200–2400, Oeste 2400–3172, Norte 3172–3457, Norte 3450–4650, Norte 4650–4945, Este 4945–6000 y Este 6000–7200: iluminados todo el tiempo, sin ningún corte.
+  - **Oeste 0–1200 (slice 1, celda de abajo a la izquierda de la salida): no ilumina.** El brillo de la pared cae de ~140 a ~70 justo en el lienzo 1200, y Resolume sí manda imagen a esa celda. Es el mismo proyector que ya se veía sin luz el 10/11: revisar que esté prendido, su cable y esa salida del splitter.
+  - Este 7200–8400 (slice 6): queda fuera del cuadro de la cámara; no se puede comprobar desde la PC.
+
 ## 6. Qué falta (próximo paso, en este orden)
 
 ### 6.1 En la sala, con la PC

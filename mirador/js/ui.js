@@ -95,6 +95,7 @@ const UI = {
   /* =================== Plantillas =================== */
   tab_plantillas(body){
     this.note(body, 'Una plantilla fija los módulos, los ecos y el posproceso. Después ajustás todo en <b>Módulos</b>. Teclas 1‑9 y 0 cambian rápido. Referencias y enlaces en <code>PLANTILLAS.md</code>.');
+    { const gb = this.group(body, 'Colores de toda la proyección', { desc:'Un botón tiñe todo lo que se proyecta, con cualquier plantilla. Se vuelve a apretar para quitarlo.' }); this.buttons(gb, Object.keys(BANDERAS).map(id => { const on = P.color.mode === 'bandas' && P.color.bandsName === id; return [(on ? 'Quitar colores de ' : 'Colores de ') + BANDERAS[id].nombre + (id === 'peru' ? ' (P)' : ''), () => { toggleBandera(id); this.refresh('plantillas'); }, on ? 'on' : 'primary']; })); }
     { const ge = this.group(body, 'Esqueleto', { desc:'Vale para todas las plantillas: no cambia al elegir otra y se guarda en la sesión.' }); this.select(ge, P.track, 'skelMode', SKEL_MODES, 'esqueleto', () => Sessions.touch()); }
     const cards = document.createElement('div'); cards.className = 'cards';
     for (const t of PLANTILLAS) { const c = document.createElement('div'); c.className = 'card-t' + (t.id === plantillaActual ? ' pick' : '');
@@ -307,9 +308,11 @@ const UI = {
   },
   /* colorimetría de todo lo proyectado */
   colorGroup(body){
-    const C = P.color, g = this.group(body, 'Colorimetría de todo lo proyectado', { closed:C.mode === 'libre' && !C.test, desc:'Etapa final, después de todos los módulos: lo que se fije acá vale para todas las plantillas y sesiones de la misma manera. "Absoluto" pasa toda la imagen a un solo color (solo cambia el brillo); "gradiente" va de un color de sombra a uno de luz.' });
-    this.select(g, C, 'mode', [['libre', 'libre (los colores de cada plantilla)'], ['absoluto', 'absoluto: un solo color'], ['gradiente', 'gradiente: sombra → luz']], 'modo', () => this.refresh('proyeccion'));
-    if (C.mode !== 'libre') { this.color(g, C, 'c1', C.mode === 'absoluto' ? 'color' : 'color de luz'); if (C.mode === 'gradiente') this.color(g, C, 'c0', 'color de sombra'); this.range(g, C, 'mix', 0, 1, .01, 'cuánto se aplica'); }
+    const C = P.color, g = this.group(body, 'Colorimetría de todo lo proyectado', { closed:C.mode === 'libre' && !C.test, desc:'Etapa final, después de todos los módulos: lo que se fije acá vale para todas las plantillas y sesiones de la misma manera. "Absoluto" pasa toda la imagen a un solo color (solo cambia el brillo); "gradiente" va de un color de sombra a uno de luz; "un color por pared" tiñe cada pared con el suyo (el botón de Perú pone rojo · blanco · rojo).' });
+    this.select(g, C, 'mode', [['libre', 'libre (los colores de cada plantilla)'], ['absoluto', 'absoluto: un solo color'], ['gradiente', 'gradiente: sombra → luz'], ['bandas', 'un color por pared (banderas)']], 'modo', () => { if (C.mode === 'bandas' && !(C.bands || []).length) C.bands = colorSegments().map(() => '#ffffff'); this.refresh('proyeccion'); });
+    this.buttons(g, Object.keys(BANDERAS).map(id => { const on = C.mode === 'bandas' && C.bandsName === id; return [(on ? 'Quitar colores de ' : 'Colores de ') + BANDERAS[id].nombre + (id === 'peru' ? ' (P)' : ''), () => { toggleBandera(id); }, on ? 'on' : 'primary']; }));
+    if (C.mode === 'bandas') { colorSegments().forEach((s, i) => { if (!C.bands[i]) C.bands[i] = '#ffffff'; this.color(g, C.bands, i, 'color · ' + s.nombre); }); this.range(g, C, 'mix', 0, 1, .01, 'cuánto se aplica'); }
+    if (C.mode === 'absoluto' || C.mode === 'gradiente') { this.color(g, C, 'c1', C.mode === 'absoluto' ? 'color' : 'color de luz'); if (C.mode === 'gradiente') this.color(g, C, 'c0', 'color de sombra'); this.range(g, C, 'mix', 0, 1, .01, 'cuánto se aplica'); }
     this.range(g, C, 'exposure', 0, 3, .01, 'exposición'); this.range(g, C, 'contrast', 0, 3, .01, 'contraste'); this.range(g, C, 'sat', 0, 2, .01, 'saturación');
     this.range(g, C, 'gamma', .3, 3, .01, 'gamma de salida'); this.range(g, C, 'black', 0, .3, .001, 'nivel de negro'); this.range(g, C, 'white', .2, 1, .001, 'blanco máximo');
     this.range(g, C, 'r', 0, 1.5, .005, 'balance: rojo'); this.range(g, C, 'g', 0, 1.5, .005, 'balance: verde'); this.range(g, C, 'b', 0, 1.5, .005, 'balance: azul');

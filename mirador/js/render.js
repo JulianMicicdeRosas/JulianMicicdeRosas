@@ -4,7 +4,7 @@ function tilePin(t){ const p = P.map.pins?.[t.i]; if (!p || p.every(c => !c.dx &
   const w = t.w || 1, h = t.h || 1, [tl, tr, br, bl] = p;
   return homography([{ x:bl.dx / w, y:-bl.dy / h }, { x:1 + br.dx / w, y:-br.dy / h }, { x:1 + tr.dx / w, y:1 - tr.dy / h }, { x:tl.dx / w, y:1 - tl.dy / h }], 1); }
 /* zoom de salida y colorimetría general (FS_COMP) */
-const CMODES = { libre:0, absoluto:1, gradiente:2 };
+const CMODES = { libre:0, absoluto:1, gradiente:2, bandas:3 };
 function setColorUniforms(){
   const V = P.view, C = P.color, z = clamp(+V.zoom || 1, .1, 10);
   gl.uniform3f(U(pComp, 'uZoom'), z, +V.x || 0, -(+V.y || 0));
@@ -13,8 +13,9 @@ function setColorUniforms(){
   gl.uniform3f(U(pComp, 'uBal'), C.r, C.g, C.b); gl.uniform1f(U(pComp, 'uMix'), C.mix); gl.uniform1f(U(pComp, 'uExpo'), C.exposure);
   gl.uniform1f(U(pComp, 'uCon'), C.contrast); gl.uniform1f(U(pComp, 'uSat'), C.sat); gl.uniform1f(U(pComp, 'uCGam'), Math.max(.1, C.gamma));
   gl.uniform1f(U(pComp, 'uBlk'), C.black); gl.uniform1f(U(pComp, 'uWht'), C.white);
-  const segs = colorSegments(), a = new Float32Array(32), b = new Float32Array(24);
-  segs.forEach((s, i) => { a.set([s.u0, s.u1, s.c.gain, s.c.black], i * 4); b.set([s.c.r, s.c.g, s.c.b], i * 3); });
+  const segs = colorSegments(), a = new Float32Array(32), b = new Float32Array(24), bd = new Float32Array(24).fill(1);
+  segs.forEach((s, i) => { a.set([s.u0, s.u1, s.c.gain, s.c.black], i * 4); b.set([s.c.r, s.c.g, s.c.b], i * 3); if (C.bands && C.bands[i]) bd.set(hexRGB(C.bands[i]), i * 3); });
+  gl.uniform3fv(U(pComp, 'uBand[0]'), bd);
   gl.uniform1i(U(pComp, 'uNSeg'), segs.length); gl.uniform4fv(U(pComp, 'uSeg[0]'), a); gl.uniform3fv(U(pComp, 'uSegRGB[0]'), b);
   // sincronización con la cámara (sync.js): negro y un punto blanco en coordenadas del lienzo
   const m = typeof Sync !== 'undefined' ? Sync.mark : null;

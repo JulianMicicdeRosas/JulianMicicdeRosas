@@ -68,7 +68,7 @@ const P_DEFAULT = {
   view: { zoom:1, x:0, y:0 },
   // colorimetría de TODO lo proyectado (etapa final, después de módulos, ecos y bloom)
   color: { mode:'libre', c1:'#ffffff', c0:'#000000', mix:1, exposure:1, contrast:1, sat:1, gamma:1, black:0, white:1, r:1, g:1, b:1,
-           oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
+           bands:[], bandsName:'', oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
   perf: { targetFps:30, autoScale:true, scene2d:1 },
   // aplicación Acreditaciones FLAT (js/acred.js y js/acred-salida.js; mismos valores de fábrica en los dos)
   acred: { modo:'sala', alcance:.7, radio:260, altura:.55, fuerza:1, remolino:.5, agitar:1, quieto:.45, tinte:.6, crecer:.6,
@@ -225,7 +225,7 @@ const FS_COMP = `precision mediump float;varying vec2 v_uv;uniform sampler2D uBa
 uniform float uBloomAmt,uChroma,uGlitch,uBlocks,uTime,uVig,uGamma,uFlash,uSlices,uBlend;
 uniform vec3 uZoom;                                   /* zoom, desplazamiento x, y */
 uniform int uCMode,uTest,uNSeg;uniform vec3 uC0,uC1,uBal;uniform float uMix,uExpo,uCon,uSat,uCGam,uBlk,uWht;
-uniform vec4 uSeg[8];uniform vec3 uSegRGB[8];          /* tramos (paredes/proyectores): u0,u1,ganancia,negro · RGB */
+uniform vec4 uSeg[8];uniform vec3 uSegRGB[8],uBand[8];          /* tramos (paredes/proyectores): u0,u1,ganancia,negro · RGB */
 uniform int uSyncMode;uniform vec3 uMark;uniform vec2 uCRes;   /* sincronización: 1 negro, 2 negro + punto blanco (x,y en uv, radio en px) */
 float hash(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
 vec3 pattern(vec2 p,float u0,float u1){float x=clamp((p.x-u0)/max(u1-u0,1e-4),0.,1.),y=1.-p.y;
@@ -243,12 +243,13 @@ void main(){vec2 uv=(v_uv-.5-uZoom.yz)/uZoom.x+.5;
   if(uSlices>1.5&&uBlend>0.){float fx=fract(uv.x*uSlices);float e=min(fx,1.-fx)/uBlend;c*=clamp(e,0.,1.)*.5+.5;}
   c=pow(max(c,0.),vec3(1./uGamma))*ins;
   /* tramo físico (pared o proyector) según la posición en la salida, no en la imagen con zoom */
-  float sg=1.,sb=0.;vec3 srgb=vec3(1.);float su0=0.,su1=1.;
-  for(int i=0;i<8;i++){if(i>=uNSeg)break;vec4 s=uSeg[i];if(v_uv.x>=s.x&&v_uv.x<=s.y){sg=s.z;sb=s.w;srgb=uSegRGB[i];su0=s.x;su1=s.y;}}
+  float sg=1.,sb=0.;vec3 srgb=vec3(1.),band=vec3(1.);float su0=0.,su1=1.;
+  for(int i=0;i<8;i++){if(i>=uNSeg)break;vec4 s=uSeg[i];if(v_uv.x>=s.x&&v_uv.x<=s.y){sg=s.z;sb=s.w;srgb=uSegRGB[i];band=uBand[i];su0=s.x;su1=s.y;}}
   if(uTest==1)c=pattern(v_uv,su0,su1);   /* el patrón salta la parte creativa pero pasa por la calibración de salida */
   else{
     c*=uExpo;c=(c-.5)*uCon+.5;float l=dot(max(c,0.),vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);
-    if(uCMode==1)c=mix(c,uC1*l,uMix);else if(uCMode==2)c=mix(c,mix(uC0,uC1,clamp(l,0.,1.)),uMix);}
+    if(uCMode==1)c=mix(c,uC1*l,uMix);else if(uCMode==2)c=mix(c,mix(uC0,uC1,clamp(l,0.,1.)),uMix);
+    else if(uCMode==3)c=mix(c,band*l,uMix);}   /* un color por pared (banderas): solo cambia el brillo */
   c=clamp(c*uBal,0.,1.)*srgb*sg;
   c=uBlk+sb+c*(uWht-uBlk-sb);c=pow(clamp(c,0.,1.),vec3(1./uCGam));
   gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
@@ -368,6 +369,21 @@ function colorSegments(){
   const segs = P.color.segs || (P.color.segs = []);
   while (segs.length < list.length) segs.push({ gain:1, black:0, r:1, g:1, b:1 });
   return list.slice(0, 8).map((l, i) => Object.assign(l, { c:segs[i] }));
+}
+/* Colores por pared (modo "bandas"): un color por tramo, de izquierda a derecha. Con tres paredes, una bandera de tres franjas
+   verticales queda una franja por pared. */
+const BANDERAS = {
+  peru: { nombre:'Perú', colores:['#D91023', '#FFFFFF', '#D91023'] },
+};
+/* prende o apaga una bandera: guarda lo que había (modo y mezcla) y lo devuelve al apagar */
+function toggleBandera(id){
+  const C = P.color, f = BANDERAS[id]; if (!f) return false;
+  if (C.mode === 'bandas' && C.bandsName === id) { C.mode = C._antes?.mode || 'libre'; C.mix = C._antes?.mix ?? 1; C.bandsName = ''; delete C._antes; }
+  else { if (C.mode !== 'bandas') C._antes = { mode:C.mode, mix:C.mix }; const n = colorSegments().length || 1;
+    C.bands = Array.from({ length:n }, (_, i) => f.colores[Math.min(f.colores.length - 1, Math.floor(i * f.colores.length / n))]);
+    C.bandsName = id; C.mode = 'bandas'; C.mix = 1; }
+  if (typeof Sessions !== 'undefined') Sessions.touch(); if (typeof UI !== 'undefined' && UI.refresh) UI.refresh('proyeccion');
+  return C.mode === 'bandas';
 }
 function hexRGB(h){ const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [1, 1, 1]; const v = parseInt(m[1], 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; }
 
