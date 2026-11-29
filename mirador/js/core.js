@@ -68,7 +68,7 @@ const P_DEFAULT = {
   view: { zoom:1, x:0, y:0 },
   // colorimetría de TODO lo proyectado (etapa final, después de módulos, ecos y bloom)
   color: { mode:'libre', c1:'#ffffff', c0:'#000000', mix:1, exposure:1, contrast:1, sat:1, gamma:1, black:0, white:1, r:1, g:1, b:1,
-           bands:[], bandsName:'', oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
+           bands:[], bandsName:'', tinte:'', oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
   perf: { targetFps:30, autoScale:true, scene2d:1 },
   // aplicación Acreditaciones FLAT (js/acred.js y js/acred-salida.js; mismos valores de fábrica en los dos)
   acred: { modo:'sala', alcance:.7, radio:260, altura:.55, fuerza:1, remolino:.5, agitar:1, quieto:.45, tinte:.6, crecer:.6,
@@ -375,16 +375,41 @@ function colorSegments(){
 const BANDERAS = {
   peru: { nombre:'Perú', colores:['#D91023', '#FFFFFF', '#D91023'] },
 };
-/* prende o apaga una bandera: guarda lo que había (modo y mezcla) y lo devuelve al apagar */
-function toggleBandera(id){
-  const C = P.color, f = BANDERAS[id]; if (!f) return false;
-  if (C.mode === 'bandas' && C.bandsName === id) { C.mode = C._antes?.mode || 'libre'; C.mix = C._antes?.mix ?? 1; C.bandsName = ''; delete C._antes; }
-  else { if (C.mode !== 'bandas') C._antes = { mode:C.mode, mix:C.mix }; const n = colorSegments().length || 1;
-    C.bands = Array.from({ length:n }, (_, i) => f.colores[Math.min(f.colores.length - 1, Math.floor(i * f.colores.length / n))]);
-    C.bandsName = id; C.mode = 'bandas'; C.mix = 1; }
+/* Paletas para que la proyección haga juego con el vestuario: toda la imagen pasa a matices de un color (del negro al color de luz,
+   según el brillo), con el tono ajustado para cada caso. Son el modo "gradiente" con valores ya elegidos. */
+const VESTUARIOS = {
+  blanco: { nombre:'Blanco', titulo:'vestuario blanco', mode:'gradiente', c0:'#000000', c1:'#ffffff', mix:1, sat:1, contrast:1, gamma:1.3, exposure:1.1,
+            nota:'blancos y grises claros, luminoso' },
+  negro:  { nombre:'Negro',  titulo:'vestuario negro',  mode:'gradiente', c0:'#000000', c1:'#c4c4c4', mix:1, sat:1, contrast:1.25, gamma:.8, exposure:1,
+            nota:'negros profundos y grises, sin blanco pleno' },
+  rojo:   { nombre:'Rojo',   titulo:'vestuario rojo',   mode:'gradiente', c0:'#000000', c1:'#ff1a1a', mix:1, sat:1, contrast:1.05, gamma:1.1, exposure:1,
+            nota:'del rojo oscuro al rojo vivo' },
+};
+/* todos los botones de color de toda la proyección: [id, texto del botón] */
+function tintes(){ return [...Object.keys(BANDERAS).map(id => [id, 'Colores de ' + BANDERAS[id].nombre + (id === 'peru' ? ' (P)' : '')]), ...Object.keys(VESTUARIOS).map(id => [id, VESTUARIOS[id].nombre + ' · ' + VESTUARIOS[id].titulo])]; }
+const TINTE_CAMPOS = ['mode', 'c0', 'c1', 'mix', 'sat', 'contrast', 'gamma', 'exposure', 'bands', 'bandsName'];
+/* prende o apaga un color de toda la proyección (bandera o paleta). Guarda lo que había y lo devuelve al apagar;
+   si se pasa de uno a otro, lo guardado sigue siendo lo de antes del primero. Devuelve true si quedó prendido. */
+function toggleTinte(id){
+  const C = P.color, f = BANDERAS[id], p = VESTUARIOS[id]; if (!f && !p) return false;
+  const era = C.tinte || (C.mode === 'bandas' ? C.bandsName : '');
+  if (era) {   // quitar el que estaba: vuelve lo guardado (o, si no hay nada guardado, colores libres)
+    if (C._antes) { for (const k of TINTE_CAMPOS) if (k in C._antes) C[k] = deepClone(C._antes[k]); }
+    else { C.mode = 'libre'; C.mix = 1; }
+    C.tinte = ''; if (C.mode !== 'bandas') C.bandsName = '';
+  }
+  if (era !== id) {
+    if (!era || !C._antes) { C._antes = {}; for (const k of TINTE_CAMPOS) C._antes[k] = deepClone(C[k] ?? (k === 'bands' ? [] : '')); }
+    if (f) { const n = colorSegments().length || 1;
+      C.bands = Array.from({ length:n }, (_, i) => f.colores[Math.min(f.colores.length - 1, Math.floor(i * f.colores.length / n))]);
+      C.bandsName = id; C.mode = 'bandas'; C.mix = 1; }
+    else for (const k of TINTE_CAMPOS) if (k in p) C[k] = p[k];
+    C.tinte = id;
+  } else delete C._antes;
   if (typeof Sessions !== 'undefined') Sessions.touch(); if (typeof UI !== 'undefined' && UI.refresh) UI.refresh('proyeccion');
-  return C.mode === 'bandas';
+  return C.tinte === id;
 }
+function toggleBandera(id){ return toggleTinte(id); }
 function hexRGB(h){ const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [1, 1, 1]; const v = parseInt(m[1], 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255]; }
 
 /* =====================================================================

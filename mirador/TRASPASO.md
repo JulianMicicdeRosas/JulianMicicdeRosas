@@ -258,6 +258,13 @@ Cosas a saber para operar:
   - **Oeste 0–1200 (slice 1, celda de abajo a la izquierda de la salida): no ilumina.** El brillo de la pared cae de ~140 a ~70 justo en el lienzo 1200, y Resolume sí manda imagen a esa celda. Es el mismo proyector que ya se veía sin luz el 10/11: revisar que esté prendido, su cable y esa salida del splitter.
   - Este 7200–8400 (slice 6): queda fuera del cuadro de la cámara; no se puede comprobar desde la PC.
 
+### Paletas para el vestuario (29/11/2026)
+
+- Junto al botón de Perú hay tres más (pestaña **Plantillas** → *Colores de toda la proyección*, y en *Proyección → Colorimetría*): **Blanco** (blancos y grises claros, para vestuario blanco), **Negro** (negros profundos y grises, sin blanco pleno, para vestuario negro) y **Rojo** (del rojo oscuro al rojo vivo). Tiñen todo lo proyectado según el brillo, con cualquier plantilla.
+- Funcionan como Perú: el que está puesto se vuelve a apretar para quitarlo y vuelve lo que había; se puede pasar de uno a otro directo. Se guardan en la sesión.
+- Por dentro son el modo `gradiente` con valores elegidos, en `VESTUARIOS` (`js/core.js`); `toggleTinte(id)` sirve para banderas y paletas. Para sumar otra alcanza con agregar una entrada.
+- **Ojo con los nombres globales:** los `.js` se cargan como scripts sueltos y comparten nombres. La lista se llamó primero `PALETAS`, que ya existía en `efectos.js`: ese archivo dejó de cargar y Mirador quedó sin dibujar (`_frameNo is not defined`). `node --check` no lo detecta; hay que recargar y mirar que dibuje.
+
 ## 6. Qué falta (próximo paso, en este orden)
 
 ### 6.1 En la sala, con la PC
