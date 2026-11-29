@@ -45,7 +45,9 @@ El video además abre con la toma 06 (mirando la pantalla), así ningún preview
 Misma estética que Lugares 3 (tono #15372D, logo fundiendo al verde puro, portada verde con logo negro),
 pero con edición **vertiginosa**: **38 tomas distintas en 8,2 s**, en corcheas (0,26 s) y semicorcheas (0,13 s).
 
-- Música: *Familiar* desde **4:09,9**, el pico del tema (más ataques y energía), con fade-in y fade-out.
+- Música: *Familiar* desde **1:32,3**, el tramo con más movimiento rítmico (4,2 ataques/s, pulso marcado),
+  con fade-in y fade-out. (El 4:09 tenía mucha energía pero acordes sostenidos: 2,2 ataques/s.)
+- Tonalización más verde que Lugares 3: contraste 0,84, saturación 0,85, capa verde al 62 %.
 - Cada clip se usa una sola vez; se descartan los casi iguales (41≈05, 43≈05, 13≈43, 12≈37, 19≈44, 33≈11).
 
 | Compás | Figuras | Clips |

@@ -36,6 +36,7 @@ ENHANCE_LUMA = 75  # clips con luma media menor se consideran oscuros / pixelado
 #   "enhance": clips a los que se sube el contraste (si falta, se detecta por luma)
 #   "cover_at": segundo del video usado como portada
 #   "cover_logo": [x, y, ancho relativo] del logo negro en la portada
+#   "contrast", "saturation", "tint_opacity": tonalización opcional (más verde, menos contraste)
 EDL, ENHANCE, COVER_AT, COVER_LOGO = [], set(), 6.0, (40, 420, 0.41)
 
 
@@ -47,6 +48,11 @@ def load_edl(path, clips_dir):
     assert len({e[0] for e in EDL}) == len(EDL), "cada clip se usa una sola vez"
     COVER_AT = cfg.get("cover_at", COVER_AT)
     COVER_LOGO = tuple(cfg.get("cover_logo", COVER_LOGO))
+    global GRADE, TINT_OPACITY
+    # tonalización opcional por video: contraste final (<1 = más suave) y opacidad del verde
+    if "contrast" in cfg or "saturation" in cfg:
+        GRADE += f",eq=contrast={cfg.get('contrast', 1.0)}:saturation={cfg.get('saturation', 1.0)}"
+    TINT_OPACITY = cfg.get("tint_opacity", TINT_OPACITY)
     return cfg
     if "enhance" in cfg:
         ENHANCE = set(cfg["enhance"])
