@@ -265,6 +265,15 @@ Cosas a saber para operar:
 - Por dentro son el modo `gradiente` con valores elegidos, en `VESTUARIOS` (`js/core.js`); `toggleTinte(id)` sirve para banderas y paletas. Para sumar otra alcanza con agregar una entrada.
 - **Ojo con los nombres globales:** los `.js` se cargan como scripts sueltos y comparten nombres. La lista se llamó primero `PALETAS`, que ya existía en `efectos.js`: ese archivo dejó de cargar y Mirador quedó sin dibujar (`_frameNo is not defined`). `node --check` no lo detecta; hay que recargar y mirar que dibuje.
 
+### Botón del escritorio: reiniciar y chequear (29/11/2026)
+
+- En el escritorio: **Mirador - Reiniciar y chequear.bat** → llama a `C:Miradoreiniciar_sala.bat` → `herramientas/reiniciar_sala.ps1`. Corta la proyección mientras reinicia.
+- Hace cuatro cosas: (1) cierra Mirador (Chrome, servidor y consola del lanzador), OBS y Resolume; (2) revisa la PC: cámara, splitter, pantallas, placa, Python, Node, archivos, fuente y filtro Spout de la escena Mirador en OBS; (3) abre Mirador con `start_sala.bat`, OBS con `--profile Mirador --collection Mirador --scene Mirador` y Resolume con `Mirador sala.avc`, y dispara el clip Spout `Mirador` por OSC (puerto 7000, `/composition/layers/N/clips/M/connect`; busca N y M en la composición); (4) verifica: composición, ventana Display, perfil y escena de OBS, y Mirador por dentro (placa NVIDIA, cuadros por segundo, cámara, detección, sesión Sala, sincronización, ventana SALIDA).
+- Al final hace una **prueba con la cámara** (`herramientas/chequeo.mjs cadena`): pone negro, después el patrón unos segundos, y mide si la imagen llega a las paredes, cuánto demora y si ilumina la zona de cada proyector. Deja un informe en `logs/`.
+- Opciones: `-SoloChequear` (no cierra ni abre), `-SinPrueba` (no proyecta el patrón), `-Apps Mirador` (solo ese programa), `-SinPausa`.
+- Si Resolume ya estaba abierto (no lo reinició este script) **no** dispara el clip: podría pisar otra obra que esté corriendo en esa capa.
+- **Probado:** solo chequear, y reinicio de Mirador solo (cerró, abrió y verificó bien). **Sin probar:** el reinicio completo con OBS y Resolume y la prueba con la cámara, porque había un ensayo en la sala. Falta ver en particular que OBS quede con la escena Mirador en programa y que Resolume, al cerrarse, no pida confirmación.
+
 ## 6. Qué falta (próximo paso, en este orden)
 
 ### 6.1 En la sala, con la PC
