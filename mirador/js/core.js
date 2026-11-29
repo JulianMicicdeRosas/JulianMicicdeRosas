@@ -68,7 +68,7 @@ const P_DEFAULT = {
   view: { zoom:1, x:0, y:0 },
   // colorimetría de TODO lo proyectado (etapa final, después de módulos, ecos y bloom)
   color: { mode:'libre', c1:'#ffffff', c0:'#000000', mix:1, exposure:1, contrast:1, sat:1, gamma:1, black:0, white:1, r:1, g:1, b:1,
-           bands:[], bandsName:'', tinte:'', oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
+           bands:[], bandsName:'', flag:.4, tinte:'', oneHue:false, bodyHue:200, lockAudioHue:false, test:false, segs:[] },
   perf: { targetFps:30, autoScale:true, scene2d:1 },
   // aplicación Acreditaciones FLAT (js/acred.js y js/acred-salida.js; mismos valores de fábrica en los dos)
   acred: { modo:'sala', alcance:.7, radio:260, altura:.55, fuerza:1, remolino:.5, agitar:1, quieto:.45, tinte:.6, crecer:.6,
@@ -224,7 +224,7 @@ void main(){vec3 s=texture2D(uTex,v_uv).rgb*.227027;
 const FS_COMP = `precision mediump float;varying vec2 v_uv;uniform sampler2D uBase,uBloom;
 uniform float uBloomAmt,uChroma,uGlitch,uBlocks,uTime,uVig,uGamma,uFlash,uSlices,uBlend;
 uniform vec3 uZoom;                                   /* zoom, desplazamiento x, y */
-uniform int uCMode,uTest,uNSeg;uniform vec3 uC0,uC1,uBal;uniform float uMix,uExpo,uCon,uSat,uCGam,uBlk,uWht;
+uniform int uCMode,uTest,uNSeg;uniform vec3 uC0,uC1,uBal;uniform float uMix,uExpo,uCon,uSat,uCGam,uBlk,uWht,uFlag;
 uniform vec4 uSeg[8];uniform vec3 uSegRGB[8],uBand[8];          /* tramos (paredes/proyectores): u0,u1,ganancia,negro · RGB */
 uniform int uSyncMode;uniform vec3 uMark;uniform vec2 uCRes;   /* sincronización: 1 negro, 2 negro + punto blanco (x,y en uv, radio en px) */
 float hash(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
@@ -249,7 +249,7 @@ void main(){vec2 uv=(v_uv-.5-uZoom.yz)/uZoom.x+.5;
   else{
     c*=uExpo;c=(c-.5)*uCon+.5;float l=dot(max(c,0.),vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);
     if(uCMode==1)c=mix(c,uC1*l,uMix);else if(uCMode==2)c=mix(c,mix(uC0,uC1,clamp(l,0.,1.)),uMix);
-    else if(uCMode==3)c=mix(c,band*l,uMix);}   /* un color por pared (banderas): solo cambia el brillo */
+    else if(uCMode==3){float lf=clamp(uFlag+l*(1.-uFlag),0.,1.);c=mix(c,band*lf,uMix);}}   /* un color por pared (banderas). uFlag: cuánto se ve la bandera aunque no haya nada dibujado (0 = solo tiñe lo proyectado, 1 = la pared entera del color) */
   c=clamp(c*uBal,0.,1.)*srgb*sg;
   c=uBlk+sb+c*(uWht-uBlk-sb);c=pow(clamp(c,0.,1.),vec3(1./uCGam));
   gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;

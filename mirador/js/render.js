@@ -15,7 +15,7 @@ function setColorUniforms(){
   gl.uniform1f(U(pComp, 'uBlk'), C.black); gl.uniform1f(U(pComp, 'uWht'), C.white);
   const segs = colorSegments(), a = new Float32Array(32), b = new Float32Array(24), bd = new Float32Array(24).fill(1);
   segs.forEach((s, i) => { a.set([s.u0, s.u1, s.c.gain, s.c.black], i * 4); b.set([s.c.r, s.c.g, s.c.b], i * 3); if (C.bands && C.bands[i]) bd.set(hexRGB(C.bands[i]), i * 3); });
-  gl.uniform3fv(U(pComp, 'uBand[0]'), bd);
+  gl.uniform3fv(U(pComp, 'uBand[0]'), bd); gl.uniform1f(U(pComp, 'uFlag'), C.mode === 'bandas' && !P.map.blackout ? clamp(+C.flag || 0, 0, 1) : 0);
   gl.uniform1i(U(pComp, 'uNSeg'), segs.length); gl.uniform4fv(U(pComp, 'uSeg[0]'), a); gl.uniform3fv(U(pComp, 'uSegRGB[0]'), b);
   // sincronización con la cámara (sync.js): negro y un punto blanco en coordenadas del lienzo
   const m = typeof Sync !== 'undefined' ? Sync.mark : null;

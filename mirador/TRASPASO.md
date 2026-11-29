@@ -274,6 +274,12 @@ Cosas a saber para operar:
 - Si Resolume ya estaba abierto (no lo reinició este script) **no** dispara el clip: podría pisar otra obra que esté corriendo en esa capa.
 - **Probado:** solo chequear, y reinicio de Mirador solo (cerró, abrió y verificó bien). **Sin probar:** el reinicio completo con OBS y Resolume y la prueba con la cámara, porque había un ensayo en la sala. Falta ver en particular que OBS quede con la escena Mirador en programa y que Resolume, al cerrarse, no pida confirmación.
 
+### Perú: deslizador de cuánto se ve la bandera (29/11/2026)
+
+- Con los colores de Perú puestos aparece el deslizador **cuánto se ve la bandera en la sala** (pestaña Plantillas, debajo de los botones, y en *Proyección → Colorimetría*). En 0 la bandera solo tiñe lo que se proyecta (sobre negro no se ve); al subir, las paredes se iluminan con su color; en 1 la sala entera es rojo · blanco · rojo y las figuras ya no se distinguen. Arranca en 0,4.
+- Es `P.color.flag` (uniforme `uFlag` de `FS_COMP`, solo en el modo `bandas`): brillo = flag + brillo × (1 − flag). Con la tecla B (negro) la bandera también se apaga. Se guarda en la sesión y no cambia al quitar y volver a poner los colores.
+- **Visto en la sala con la cámara:** 0 → solo las figuras teñidas; 0,4 → paredes Oeste y Este rojas suaves y Norte blanca, figuras bien visibles; 0,7 → bandera clara, figuras apenas; 1 → bandera plena. En la cámara el rojo se ve asalmonado (pared blanca y exposición de la cámara).
+
 ## 6. Qué falta (próximo paso, en este orden)
 
 ### 6.1 En la sala, con la PC
