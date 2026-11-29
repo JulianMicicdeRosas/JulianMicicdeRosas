@@ -235,6 +235,19 @@ Cosas a saber para operar:
 - **Siguiente paso si los apagones coinciden con las reconexiones:** sacar el NDI del medio. Opciones: plugin Spout para OBS (textura compartida en la placa, sin red; Resolume lo lee como fuente Spout) o probar con el Wi-Fi desconectado para ver si las reconexiones desaparecen.
 - Los clips de Resolume que apuntan a **OBS Preview** ya no reciben señal (el de la columna 1 de la capa 2 era el viejo, con escala).
 
+### Prueba del 29/11/2026: la cadena pasa a Spout (sin NDI)
+
+- **Cadena actual:** Mirador SALIDA → OBS (escena **Mirador** en programa) → **filtro Spout** puesto en la escena (filtro `Spout Mirador`, emisor `Mirador`) → Resolume `Mirador sala`, clip Spout **Mirador** en la capa 1, columna 4 → proyectores. Demora medida con la cámara: ~0,4 s.
+- **No usar la salida Spout del menú Herramientas de OBS** (*Ajustes de la salida Spout*, nombre `FLAT`): copia cada cuadro de 8400 × 690 por CPU, la demora crece (10 s y más) y termina cortándose. Con esa demora la sincronización no ve ningún punto (0/45). El filtro comparte la textura en la placa y no atrasa.
+- En Modo Estudio el filtro de escena crea dos emisores (`Mirador` y `Mirador_1`, vista previa y programa). El emisor `FLAT` lo usa el filtro de la escena **Umbral 8400** (otra obra): no tocarlo.
+- La salida NDI de OBS está apagada (la apagó otra persona); con Spout no hace falta.
+- En la escena **Mirador** quedaron ocultas las 4 copias de `Captura de ventana 2` (las había vuelto a mostrar otra obra). Si alguien necesita esa escena para Umbral, se vuelven a mostrar con el ojo.
+- **Distribución verificada con la cámara:** el patrón de ajuste cae con OESTE, NORTE y ESTE cada una en su pared, y los cambios de color coinciden con las esquinas.
+- **Sincronización nueva** (la cámara se había corrido un poco; la línea de arriba estaba 0,02 baja): Oeste 9/15, Norte 15/15, Este 11/15, error 1,1–3,7 px. Las líneas dibujadas sobre la foto coinciden con los bordes reales. Guardada en la sesión Sala y en `sesiones/Sala.json`.
+- **Ojo:** la zona ignorada de la sesión cubre toda la mitad de abajo de la imagen (y > 0,55): quien esté en la mitad de la sala más cercana a la cámara no se detecta. Alguien la agrandó por las sillas.
+- Al abrir: Resolume arranca con la última composición usada (no con `Mirador sala`), y OBS con la última escena. Hay que elegir `Mirador sala` y la escena `Mirador`.
+- Para trabajar en Resolume u OBS sin tapar del todo la ventana SALIDA no hace falta nada especial: la captura siguió andando con la SALIDA tapada.
+
 ## 6. Qué falta (próximo paso, en este orden)
 
 ### 6.1 En la sala, con la PC
