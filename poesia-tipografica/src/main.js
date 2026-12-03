@@ -60,6 +60,9 @@ const CONTROL = params.get('control') === '1';
 // a la sala a través del relé (api.php del hosting). Sólo mira: sin panel C, sin teclas del show, sin micrófono.
 const WEB = import.meta.env.VITE_WEB === '1';
 const ESPECTADOR = !CONTROL && (WEB || params.get('ver') === '1');
+// Página de control por internet (charlas-sys/control, o ?control=1&remoto=1 para probar): el panel C y las teclas del
+// show van a la sala a través del relé; mientras la sala no transmite, la página web muestra lo que se elige acá.
+const REMOTO = CONTROL && (WEB || params.get('remoto') === '1');
 const SIGUE = CONTROL || ESPECTADOR; // páginas que acompañan la escena real de la salida
 const RELE = params.get('rele') || new URL('api.php', location.href).href;
 const CONFIG = {
@@ -384,7 +387,8 @@ async function boot() {
   // ── ajustes del show (backend = fuente de verdad, localStorage = respaldo) ─
   let settings = structuredClone(DEFAULT_SETTINGS);
   try {
-    const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    // la página web y la de control no guardan ajustes en este navegador: los de la sala llegan por el relé
+    const saved = ESPECTADOR || REMOTO ? null : JSON.parse(localStorage.getItem(LS_KEY) || 'null');
     if (saved && typeof saved === 'object') settings = { ...settings, ...saved };
   } catch {
     /* sin localStorage: se usan los valores por defecto */
@@ -393,6 +397,8 @@ async function boot() {
   settings = urlPresentation(migrate(settings));
   let saveTimer = 0;
   let savePending = false; // hay un cambio del panel esperando para guardarse en el servidor
+  let remotoListo = false, lastEditAt = 0; // página de control: ya llegaron los ajustes de la sala · último cambio propio
+  let origenEscena = ''; // espectador: de dónde vino la última escena («control»: la eligió la página de control)
   let brandFontLoaded = '';
   function applyLiveSettings() {
     setFormat(settings.formato || DEFAULT_FORMAT);
@@ -474,6 +480,8 @@ async function boot() {
       const loop = (s.loop || []).map((st) => (st && st.tipo === 'texto' && (viejo(st.contenido) || viejo(st.letras)) ? { ...st, contenido: TITULO, letras: TITULO.toUpperCase() } : st));
       s = { ...s, loop, titulo_flat_v16: true };
     }
+    // v17: logo que se saca del loop (pedido del 3/12): se suma una vez a la lista de ocultos
+    if (!s.logos_ocultos_v17) s = { ...s, logos_ocultos: [...new Set([...(s.logos_ocultos || []), 'grupo-huentala'])], logos_ocultos_v17: true };
     // la presentación «umbral» ya no existe: es «flat» (también si llega de ajustes o grabaciones de antes)
     if (!PRESENTACIONES[s.presentacion]) s = { ...s, presentacion: presentationKey(s.presentacion) || 'flat' };
     // v12: el título del loop (FLAT / Ciclo de charlas y talleres FLAT) pasa a ser sólido con la tipografía de FLAT
@@ -511,6 +519,19 @@ async function boot() {
     show.setSettings(settings);
     applyLiveSettings();
     if (!persist) return;
+    if (REMOTO) {
+      // página de control: va al relé (y de ahí a la sala y a la web). Hasta que lleguen los ajustes de la sala no se
+      // manda nada: si no, unos ajustes de fábrica pisarían los de la sala.
+      if (!remotoListo) return void config?.setNotice?.('Todavía no llegaron los ajustes de la sala: probá de nuevo en un segundo.', true);
+      lastEditAt = performance.now();
+      clearTimeout(saveTimer);
+      savePending = true;
+      saveTimer = setTimeout(() => {
+        savePending = false;
+        socket.send({ type: 'save_settings', settings });
+      }, 400);
+      return;
+    }
     try {
       localStorage.setItem(LS_KEY, JSON.stringify(settings));
     } catch {
@@ -584,8 +605,25 @@ async function boot() {
       const tick = () => (socket?.open || performance.now() - t0 > ms ? res() : setTimeout(tick, 100));
       tick();
     });
+  // logos ocultos (panel C → Loop): parte del nombre del archivo, sin importar mayúsculas, tildes ni guiones. Valen en
+  // la sala, en la página web y en la de control, aunque el archivo siga en alguna carpeta.
+  const normLogo = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+  const logoOculto = (nombre) => {
+    let n = String(nombre || '');
+    try {
+      n = decodeURIComponent(n.split('/').pop());
+    } catch {
+      /* nombre con % suelto: se compara tal cual */
+    }
+    n = normLogo(n);
+    return (settings.logos_ocultos || []).some((o) => normLogo(o).length >= 3 && n.includes(normLogo(o)));
+  };
   async function fetchLogos(carpeta) {
-    if (ESPECTADOR) return staticLogos(carpeta, RELE); // la versión alojada trae los logos con la página
+    const todos = await traerLogos(carpeta);
+    return todos.filter((l) => !logoOculto(l.name)).map((l) => l.src);
+  }
+  async function traerLogos(carpeta) {
+    if (ESPECTADOR || REMOTO) return (await staticLogos(carpeta, RELE)).map((src) => ({ name: src, src })); // la versión alojada trae los logos con la página
     await waitBackend();
     return new Promise((resolve, reject) => {
       const id = ++logoReqId;
@@ -596,7 +634,7 @@ async function boot() {
       }, 5000);
       logoRequests.set(id, (logos) => {
         clearTimeout(t);
-        resolve(logos.map((l) => l.src));
+        resolve(logos);
       });
     });
   }
@@ -620,11 +658,19 @@ async function boot() {
   const logUi = (ev) => !replayMode && socket?.send({ type: 'ui', ...ev });
   let lastSpeechStop = 0; // tecla 0: pausas largas → párrafo nuevo
   let mandoAt = 0, estadoAt = 0, sincronizadoCon = ''; // ventana de control: última tecla mandada y último aviso de la salida
-  const socket = new (ESPECTADOR ? RelaySocket : BackendSocket)(ESPECTADOR ? RELE : CONFIG.ws, {
-    // (espectador) la sala dejó de transmitir: se vuelve al loop; cuando vuelve, la escena llega con el «estado»
+  const socket = new (ESPECTADOR || REMOTO ? RelaySocket : BackendSocket)(ESPECTADOR || REMOTO ? RELE : CONFIG.ws, {
+    // (espectador) la sala dejó de transmitir: se vuelve al loop, salvo que la escena la esté eligiendo la página de
+    // control; cuando la sala vuelve, su escena llega con el «estado»
     en_vivo: (m) => {
-      if (!m.en_vivo && show.state !== 'loop') show.goLoop();
+      if (!m.en_vivo && !REMOTO && origenEscena !== 'control' && show.state !== 'loop') show.goLoop();
+      if (REMOTO) config.setState(m.en_vivo ? 'sala transmitiendo' : 'sala sin transmitir · la web muestra esta página');
     },
+    // (página de control) ya llegó lo que había en el relé: desde ahora lo que se toca en el panel se manda
+    listo: () => {
+      remotoListo = true;
+      config.setNotice?.('');
+    },
+    error_envio: (e) => config.setNotice?.(`No pude mandar a la página: ${e}. Se reintenta con el próximo cambio.`, true),
     open: () => {
       debug.setStatus({ backend: 'connected' });
       config.setBackend(true);
@@ -668,7 +714,9 @@ async function boot() {
         if (config.isOpen) config.render();
         if (show.state === 'loop') show.goLoop();
       } else if (!Object.keys(remote).length) {
-        socket.send({ type: 'save_settings', settings }); // primera vez: sembrar el archivo
+        // primera vez: sembrar el archivo; desde ahí los cambios que lleguen (otra ventana, la página de control) valen
+        backendSettingsLoaded = true;
+        socket.send({ type: 'save_settings', settings });
       }
     },
     key_status: (m) => config.setKeyStatus(m),
@@ -718,6 +766,7 @@ async function boot() {
     estado: (m) => {
       if (!SIGUE || replayMode || !m.escena) return;
       estadoAt = performance.now();
+      origenEscena = m.origen || 'sala';
       const a = sceneNow(), b = m.escena;
       // el espectador también acompaña el paso del loop (logos, título): que vea lo mismo que la pared
       if (ESPECTADOR && b.state === 'loop' && a.state === 'loop' && Number.isInteger(b.loop) && b.loop !== show.loopIndex) show.goLoop(b.loop - 1);
@@ -750,10 +799,20 @@ async function boot() {
     // ajustes guardados desde otra ventana (la de control): la salida los toma al instante. La de control no, para
     // no pisar lo que se está tocando en su panel.
     settings: (m) => {
+      if (REMOTO && m.settings) {
+        // página de control: toma los ajustes de la sala, salvo que se esté tocando el panel (no pisar lo que se edita)
+        if (savePending || performance.now() - lastEditAt < 3000) return;
+        const antes = JSON.stringify([settings.loop, settings.presentacion]);
+        setSettings({ ...settings, ...m.settings }, { persist: false });
+        if (show.state === 'loop' && JSON.stringify([settings.loop, settings.presentacion]) !== antes) show.goLoop();
+        if (config.isOpen && !config.el.contains(document.activeElement)) config.render();
+        return;
+      }
       if (ESPECTADOR && m.settings) {
         // los ajustes de la sala (artistas, loop, formato, marca): se toman tal cual y no se guardan en este navegador
         const antes = JSON.stringify([settings.loop, settings.presentacion]);
         setSettings({ ...settings, ...m.settings }, { persist: false });
+        socket.setVista?.(settings.web_vista || {}); // qué avisos muestra la página (los elige la página de control)
         if (show.state === 'loop' && JSON.stringify([settings.loop, settings.presentacion]) !== antes) show.goLoop();
         return;
       }
@@ -792,7 +851,7 @@ async function boot() {
       // en «pocas palabras» (tecla 0) no hay ilustraciones: sólo la transcripción
       if (d.source === 'debug' || (show.recording && show.mode !== 'pocas')) applyDirection(d);
     },
-  });
+  }, { control: REMOTO });
   if (CONTROL) {
     // la ventana de control no es el show: no abre ni cierra la sesión de transcripción, no graba teclas y no
     // descarta lo previo. Todo eso lo hace la salida cuando recibe el «mando».
@@ -814,7 +873,7 @@ async function boot() {
     onSetRec: (activa, carpeta) => socket.send({ type: 'set_rec', activa, carpeta }),
     onCronograma: (fecha) => socket.send({ type: 'cronograma', fecha }),
     // páginas de flatfestival.org: las abre el backend en el navegador común (la ventana del show queda como está)
-    onOpenPage: (que, url) => (socket?.open ? socket.send({ type: 'open_page', que }) : window.open(url, '_blank', 'noopener')),
+    onOpenPage: (que, url) => (socket?.open && !REMOTO ? socket.send({ type: 'open_page', que }) : window.open(url, '_blank', 'noopener')),
     onTestGrid: (text) => {
       socket.send({ type: 'save_settings', settings }); // primero lo último elegido en el panel
       if (!socket.send({ type: 'test_grid', text })) config.setGridTest({ ok: false, error: 'sin conexión con el backend' });
@@ -840,7 +899,15 @@ async function boot() {
     },
     onShowPrompt: (text) => (socket.send({ type: 'save_settings', settings }), socket.send({ type: 'get_prompt', text })) || config.setPromptPreview({ error: 'sin conexión con el backend' }),
     onScanLogos: (carpeta) => fetchLogos(carpeta).catch(() => config.setLogoCount(carpeta, 0)),
+    onKey: (k) => pulsar(k),
+    remoto: REMOTO,
   });
+  if (REMOTO) {
+    // la página de control: el aviso de la sala (transmitiendo o no) va arriba del panel
+    const chip = document.getElementById('ver-chip');
+    if (chip) config.el.querySelector('header').after(chip);
+    document.title = 'CONTROL · charlas-sys';
+  }
   setInterval(() => config.tick(), 400);
   if (CONTROL) config.toggle(true); // la ventana de control arranca con el panel C a la vista
 
@@ -923,14 +990,20 @@ async function boot() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (ESPECTADOR && k !== 'f') return; // el espectador sólo mira (F: pantalla completa)
+    pulsar(k, e);
+  });
+
+  /** Una tecla del show, desde el teclado o desde la botonera del panel C («Escena»). */
+  function pulsar(k, e = null) {
+    if (ESPECTADOR) return;
     if (SHOW_KEY.test(k) || show.artistForKey(k) >= 0) {
       if (replayMode) return; // re-proyectando: el show lo conduce la grabación
-      e.preventDefault();
+      e?.preventDefault();
       if (CONTROL) return void socket.send({ type: 'mando', key: k }); // la ejecuta la salida (y vuelve acá como «mando»)
       logUi({ key: k });
     }
     doKey(k, e);
-  });
+  }
 
   function doKey(k, e = null) {
     if (k === 'arrowright' || k === 'arrowleft') {
@@ -1112,7 +1185,7 @@ async function boot() {
     // estética del loop: fondo orbital, grilla y bloques (panel C → Loop)
     const le = show.estilo, enLoop = show.state === 'loop' || show.state === 'title';
     const orbitalOn = enLoop && le.fondo !== 'telon';
-    orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)) });
+    orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)), color: /^#[0-9a-f]{6}$/i.test(le.color_particulas || '') ? le.color_particulas : '#ffffff' });
     const evitar = [show.stage.visible && show.stage.bounds, show.titleStage.visible && show.titleStage.bounds];
     deco.update(performance.now(), { on: enLoop, grilla: le.grilla !== false, bloques: le.bloques !== false, acento: settings.marca?.acento || '#ccff00', evitar });
     cloud.update(dt, t, field.rms, { visible: pc && !quiet && !orbitalOn, intensity: (settings.nube ?? 1) * styleCloud });
@@ -1176,7 +1249,7 @@ async function boot() {
   });
 
   const sceneNow = () => ({ state: show.state, mode: show.mode, variant: show.variant, artist: show.artistIdx, recording: show.recording });
-  if (!SIGUE) {
+  if (!SIGUE || REMOTO) {
     // la salida le cuenta su escena a la ventana de control: al cambiar y, si no, cada 5 s (para la que recién abre)
     // con la escena van los cuadros por segundo reales de la salida y si los está dando el navegador o el respaldo
     // (por debajo de 20 el show se ve en cámara lenta: el motor no avanza más de 1/20 s por cuadro)

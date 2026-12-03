@@ -3,6 +3,11 @@
 Quien entra a la página con la contraseña ve, desde cualquier computadora, lo mismo que la sala: el loop, las placas,
 las palabras que se van diciendo y las imágenes. La sala sigue funcionando igual que siempre; la página sólo mira.
 
+Además hay una **página de control** (`https://elzorroazul.studio/charlas-sys/control/`, con otra contraseña) para
+manejar el show desde cualquier lado: elegir loop, placa de un disertante o actividad, tecla 0, cierre, y tocar los
+ajustes (estética del loop, color de partículas, logos ocultos, qué avisos muestra la web). Ver
+«[La página de control](#la-página-de-control)».
+
 ```
 PC de la sala (programa con el micrófono)
    └─► publica lo que pasa ─► elzorroazul.studio/charlas-sys/api.php  (el «relé», en tu hosting)
@@ -97,10 +102,13 @@ sitio no responde, el show de la sala sigue igual y vuelve a intentar solo.
 Pasarle a quien va a mirar la dirección `https://elzorroazul.studio/charlas-sys/` y la contraseña. Se pide una vez
 por pestaña y dura 12 horas.
 
-### Cambiar la contraseña de quien mira
+### Cambiar la contraseña de quien mira o la de control
 
 `npm run web:claves` otra vez (la clave de la sala se conserva), y publicar de nuevo **sólo** `config.php`. Quien ya
 había entrado sigue adentro hasta que venza su pase (12 horas). Para cambiar también la de la sala: `-- --nueva`.
+
+Sin preguntar: `npm run web:claves -- --ver "CONTRASEÑA"` cambia sólo la de quien mira y
+`npm run web:claves -- --control "OTRA"` sólo la de control; la que no se nombra queda como estaba.
 
 ### Si no se puede usar GitHub
 
@@ -111,7 +119,8 @@ cual (ver `config.ejemplo.php`); en ese caso **no** subirlo a GitHub.
 ## Lo que ve el espectador
 
 - Abajo a la izquierda, **● EN VIVO** cuando la sala está transmitiendo, o «La sala no está transmitiendo en este
-  momento» (y queda en el loop hasta que vuelva).
+  momento» (y queda en el loop hasta que vuelva, salvo que la página de control elija otra escena). Los dos avisos y
+  el botón de vista se pueden ocultar desde la página de control.
 - Abajo a la derecha, el botón de **vista** (aparece al mover el mouse):
   - **Sala completa:** el mismo formato que la sala. Con las tres paredes (8400 × 690) es una tira muy ancha y
     baja: sirve para ver el conjunto.
@@ -119,6 +128,34 @@ cual (ver `config.ejemplo.php`); en ese caso **no** subirlo a GitHub.
 - Lo que se repite es el contenido (qué palabra, qué imagen, qué escena y cuándo). El lugar exacto de cada letra
   tiene azar propio en cada computadora, igual que en la re-proyección: no es un video de la pared.
 - Quien entra con el show empezado ve la escena actual; las palabras dichas antes de entrar no aparecen.
+
+## La página de control
+
+`https://elzorroazul.studio/charlas-sys/control/` pide **su propia contraseña** (la de quien mira no sirve
+ahí). Adentro está el mismo panel C de la sala, sin lo que es sólo de
+la PC de la sala (clave de OpenAI, micrófono, formato de las paredes, franjas):
+
+- **Atajos › Escena:** botones para loop (L), placa de cada disertante o actividad (1…9 y las de nombre propio), tecla
+  0, flechas del loop y cierre (Z).
+- **Todos los ajustes del show:** disertantes, loop, presentación, estética del loop (fondo, tarjeta, grilla,
+  bloques, tamaño y **color de las partículas**, con la paleta del manual de marca), logos ocultos, etc.
+- **Página web:** qué ve quien mira. Se puede **ocultar «La sala no está transmitiendo en este momento»**, el
+  «● EN VIVO» y el botón de vista.
+
+Arriba dice cómo está la sala:
+
+- **● Sala transmitiendo · lo que elegís lo hace la sala.** Cada botón llega al programa de la sala (en alrededor de
+  un segundo), la pared lo hace y la web lo copia. Los ajustes se guardan en la sala como si se hubieran tocado ahí.
+- **○ Sala sin transmitir · la página web muestra lo que elegís acá.** Sin sala, la página de control maneja
+  directamente lo que ve la web (loop, placa, cierre). Quien entra después ve lo mismo. Cuando la sala vuelve, manda
+  la sala.
+
+Para que la sala obedezca hace falta que la PC de la sala tenga **esta versión del programa** y las líneas
+`DIFUSION_URL` y `DIFUSION_CLAVE` en su `.env`. La sala sólo acepta teclas del show y ajustes; nunca la clave de
+OpenAI, el micrófono ni el formato. Para que la sala **no** acepte nada de la página de control: arrancar con
+`--sin-control-remoto` o poner `CONTROL_REMOTO=0` en el `.env` (la web la sigue mirando igual).
+
+En el celular el panel ocupa toda la pantalla.
 
 ## Logos
 
@@ -145,7 +182,8 @@ anterior, es la caché: abrir con `?v=2` al final o recargar con Ctrl+F5.
 ## Probarlo sin el hosting
 
 `npm run e2e:web` levanta una sala simulada, un relé con el PHP local y un espectador, y comprueba todo el recorrido
-(contraseña, ajustes, loop, placa, palabras, vista, corte de transmisión). Necesita PHP en la línea de comandos.
+(contraseña, ajustes, loop, placa, palabras, vista, corte de transmisión) y la página de control (su contraseña,
+placas y ajustes que llegan a la sala, la web sin sala). Necesita PHP en la línea de comandos.
 
 Para mirar a mano desde la misma red sin subir nada: en la carpeta `web/`, `php -S 0.0.0.0:8088`, poner
 `DIFUSION_URL=http://127.0.0.1:8088/charlas-sys` en el `.env` y abrir `http://IP-DE-LA-PC:8088/charlas-sys/`.
@@ -162,6 +200,8 @@ Para mirar a mano desde la misma red sin subir nada: en la carpeta `web/`, `php 
 - La huella de la contraseña de quien mira queda en el repositorio privado. Quien tenga acceso a ese repositorio
   podría probar contraseñas contra la huella sin pasar por la página: elegir una que no sea obvia.
 - Para dejar de transmitir sin tocar el sitio: borrar `DIFUSION_URL` del `.env`, o arrancar con `--no-difusion`.
+- La contraseña de control maneja el show de la sala y lo que ve la web: compartirla sólo con quien opera. En el
+  repositorio queda su huella (igual que la de quien mira).
 
 ## Estado
 
@@ -170,5 +210,9 @@ Para mirar a mano desde la misma red sin subir nada: en la carpeta `web/`, `php 
 página abre, el relé escribe en `datos/`, ni `datos/` ni `config.php` se pueden leer desde la web, una clave
 equivocada no publica ni entra, y una sala de prueba transmitió y un espectador la vio «● EN VIVO» siguiendo el loop.
 
+**Página de control publicada el 3/12/2026** en `https://elzorroazul.studio/charlas-sys/control/` (contraseña de
+control entregada aparte; en `config.php` sólo su huella).
+
 Falta: poner `DIFUSION_URL` y `DIFUSION_CLAVE` en el `.env` de la PC de la sala (las dos líneas se entregaron
-aparte, no están en ningún repositorio) y probar una función real con la sala transmitiendo.
+aparte, no están en ningún repositorio) y probar una función real con la sala transmitiendo. Para que la sala obedezca a la página de control, la PC de la
+sala tiene que tener esta versión del programa.

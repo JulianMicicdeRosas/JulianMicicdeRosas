@@ -2,8 +2,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  Elige las claves de la página en vivo y arma su config.php SIN contraseñas escritas.
 //
-//    npm run web:claves                         (pregunta la contraseña de quien mira)
-//    npm run web:claves -- --ver "la-que-comparto"
+//    npm run web:claves                         (pregunta las contraseñas; Enter = dejar la que estaba)
+//    npm run web:claves -- --ver "la-que-comparto"            (quien mira la página)
+//    npm run web:claves -- --control "la-del-operador"        (página de control: charlas-sys/control)
 //    npm run web:claves -- --destino "…/FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys"
 //    npm run web:claves -- --nueva              (cambia también la clave de la sala)
 //    otras: --url <dirección de la página> · --env <otro archivo .env> · --sin-env (no toca el .env: muestra las líneas)
@@ -62,10 +63,37 @@ async function main() {
   const envFile = path.resolve(arg('--env') || path.join(ROOT, '.env'));
   let env = leerEnv(envFile);
 
+  // lo que ya tenía config.php: lo que no se cambia ahora se conserva
+  const cfgFile = path.join(destino, 'config.php');
+  const previo = (() => {
+    try {
+      return fs.readFileSync(cfgFile, 'utf8');
+    } catch {
+      return '';
+    }
+  })();
+  const huellaPrevia = (nombre) => (previo.match(new RegExp(`\\$${nombre}\\s*=\\s*'([^']+)'`)) || [])[1] || '';
+  const interactivo = !has('--ver') && !has('--control');
+
   let ver = arg('--ver');
-  if (!ver) ver = await preguntar('Contraseña para quien entra a mirar (la que vas a compartir, 4 caracteres o más): ');
-  if (ver.length < 4 || /cambiar/i.test(ver)) {
-    console.error('La contraseña tiene que tener 4 caracteres o más (y no decir «cambiar»). No cambié nada.');
+  if (interactivo) ver = await preguntar(`Contraseña para quien entra a mirar (la que se comparte, 4 caracteres o más)${huellaPrevia('HASH_ESPECTADOR') ? ' — Enter: dejar la actual' : ''}: `);
+  if (!ver && !huellaPrevia('HASH_ESPECTADOR')) {
+    console.error('Falta la contraseña de quien mira (--ver). No cambié nada.');
+    process.exit(1);
+  }
+  if (ver && (ver.length < 4 || /cambiar/i.test(ver))) {
+    console.error('La contraseña de quien mira tiene que tener 4 caracteres o más (y no decir «cambiar»). No cambié nada.');
+    process.exit(1);
+  }
+  let control = arg('--control'), controlNueva = '';
+  if (interactivo) control = await preguntar(`Contraseña de la página de control (6 caracteres o más)${huellaPrevia('HASH_CONTROL') ? ' — Enter: dejar la actual' : ' — Enter: inventar una'}: `);
+  if (!control && !huellaPrevia('HASH_CONTROL')) control = controlNueva = crypto.randomBytes(9).toString('base64url');
+  if (control && (control.length < 6 || /cambiar/i.test(control))) {
+    console.error('La contraseña de control tiene que tener 6 caracteres o más (y no decir «cambiar»). No cambié nada.');
+    process.exit(1);
+  }
+  if (control && ver && control === ver) {
+    console.error('La contraseña de control no puede ser la misma que la de quien mira (cualquiera que mira podría manejar el show). No cambié nada.');
     process.exit(1);
   }
 
@@ -79,9 +107,11 @@ async function main() {
 // Armado por «npm run web:claves». Son huellas, no las claves: con esto no se puede entrar ni publicar.
 // Para cambiar las claves, volver a correr ese comando y publicar este archivo de nuevo.
 $HASH_EMISOR = '${huellaEmisor(emisor)}';
-$HASH_ESPECTADOR = '${huellaEspectador(ver)}';
+$HASH_ESPECTADOR = '${ver ? huellaEspectador(ver) : huellaPrevia('HASH_ESPECTADOR')}';
+$HASH_CONTROL = '${control ? huellaEspectador(control) : huellaPrevia('HASH_CONTROL')}';
 `;
-  fs.writeFileSync(path.join(destino, 'config.php'), php);
+  fs.writeFileSync(cfgFile, php);
+  if (controlNueva) console.log(`\nContraseña de la página de control (inventada, anotala): ${controlNueva}`);
 
   console.log(`\nListo: ${path.join(destino, 'config.php')}  (sólo huellas: se publica con la página)`);
   if (has('--sin-env')) {

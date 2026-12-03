@@ -47,6 +47,9 @@ for (const f of ['api.php', 'config.ejemplo.php']) fs.copyFileSync(path.join(SRC
 fs.mkdirSync(path.join(OUT, 'datos'), { recursive: true });
 fs.copyFileSync(path.join(SRC, 'datos', '.htaccess'), path.join(OUT, 'datos', '.htaccess'));
 fs.copyFileSync(path.join(SRC, 'LEEME.txt'), path.join(OUT, 'LEEME.txt'));
+// la página de control (charlas-sys/control): abre la misma página en modo control
+fs.mkdirSync(path.join(OUT, 'control'), { recursive: true });
+fs.copyFileSync(path.join(SRC, 'control', 'index.html'), path.join(OUT, 'control', 'index.html'));
 
 // 4. logos: los del programa, más los propios de la web (logo de FLAT), más los de la sala si se indica una carpeta
 const IMG = /\.(png|jpe?g|webp|gif|svg)$/i;

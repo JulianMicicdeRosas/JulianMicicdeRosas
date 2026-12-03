@@ -775,3 +775,45 @@ body.hide-cursor #ver-vista {
 #loopdeco.on {
   opacity: 1;
 }
+
+/* ── panel C: botonera «Escena» ─────────────────────────────────────────── */
+#config .escena .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#config .escena .placas button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── página de control por internet (charlas-sys/control) ───────────────── */
+#config.remoto [data-solo-sala] {
+  display: none;
+}
+#config #ver-chip {
+  position: static;
+  display: block;
+  margin: 10px 0 4px;
+  padding: 6px 8px;
+  border: 1px solid #2a2927;
+  color: #cfcac0;
+  letter-spacing: 0.04em;
+}
+#config #ver-chip.vivo {
+  color: #ccff00;
+  border-color: #4a5a10;
+}
+#ver-vista.oculto {
+  display: none;
+}
+@media (max-width: 720px) {
+  body.remoto #config {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    border: 0;
+  }
+}

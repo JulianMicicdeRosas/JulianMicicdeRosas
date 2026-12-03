@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(__dirname, 'salida-web');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'flat-web-'));
 const SITIO = path.join(TMP, 'sitio');
-const CLAVE_VER = 'zorro-azul';
+const CLAVE_VER = 'zorro-azul', CLAVE_CONTROL = 'control-de-prueba';
 let CLAVE_EMISOR = ''; // la genera «npm run web:claves», como en la puesta en marcha real
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -91,11 +91,11 @@ const must = (cond, msg) => {
   fs.cpSync(path.join(ROOT, 'web', 'charlas-sys'), path.join(SITIO, 'charlas-sys'), { recursive: true });
   // las claves se eligen con la herramienta: en el «hosting» quedan sólo las huellas, y la de la sala en un .env
   const clavesEnv = path.join(TMP, 'claves.env');
-  const claves = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'claves_web.mjs'), '--ver', CLAVE_VER, '--destino', path.join(SITIO, 'charlas-sys'), '--env', clavesEnv, '--url', 'http://127.0.0.1:8088/charlas-sys']);
+  const claves = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'claves_web.mjs'), '--ver', CLAVE_VER, '--control', CLAVE_CONTROL, '--destino', path.join(SITIO, 'charlas-sys'), '--env', clavesEnv, '--url', 'http://127.0.0.1:8088/charlas-sys']);
   must(claves.status === 0, `«web:claves» falló: ${claves.stderr}`);
   CLAVE_EMISOR = (fs.readFileSync(clavesEnv, 'utf8').match(/^DIFUSION_CLAVE=(\S+)$/m) || [])[1] || '';
   const config = fs.readFileSync(path.join(SITIO, 'charlas-sys', 'config.php'), 'utf8');
-  must(CLAVE_EMISOR.length >= 24 && !config.includes(CLAVE_EMISOR) && !config.includes(CLAVE_VER), 'config.php tiene que traer sólo huellas, no las claves');
+  must(CLAVE_EMISOR.length >= 24 && !config.includes(CLAVE_EMISOR) && !config.includes(CLAVE_VER) && !config.includes(CLAVE_CONTROL) && /HASH_CONTROL = 'pbkdf2:/.test(config), 'config.php tiene que traer sólo huellas, no las claves');
   const wav = path.join(TMP, 'voz.wav');
   must(spawnSync(PY, [path.join(__dirname, 'voz_sintetica.py'), wav, '240']).status === 0, 'no pude generar la voz sintética');
   const envFile = path.join(TMP, 'prueba.env');
@@ -106,7 +106,8 @@ const must = (cond, msg) => {
   if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html')) || process.argv.includes('--build')) {
     must(spawnSync(process.execPath, [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], { cwd: ROOT, stdio: 'ignore' }).status === 0, 'falló vite build');
   }
-  start('hosting-php', 'php', ['-S', '127.0.0.1:8088', '-t', SITIO]);
+  // varios procesos, como el hosting de verdad (si no, un pedido lento frena a las tres páginas)
+  start('hosting-php', 'php', ['-S', '127.0.0.1:8088', '-t', SITIO], { env: { PHP_CLI_SERVER_WORKERS: '6' } });
   start('openai-simulado', PY, [path.join(__dirname, 'fake_openai.py'), path.join(OUT, 'openai-simulado.registro.log'), path.join(__dirname, 'composiciones.json')]);
   await waitPort(8088, 'el PHP local');
   await waitPort(9970, 'el OpenAI simulado');
@@ -120,8 +121,9 @@ const must = (cond, msg) => {
   const sala = await browser.newPage({ viewport: { width: 1200, height: 432 } });
   const ver = await (await browser.newContext()).newPage(); // otro navegador: no comparte nada con la sala
   await ver.setViewportSize({ width: 1200, height: 432 });
+  const ctl = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage(); // la página de control, desde otra computadora
   const errores = [];
-  for (const [n, p] of [['sala', sala], ['espectador', ver]]) p.on('pageerror', (e) => errores.push(`${n}: ${e.message}`));
+  for (const [n, p] of [['sala', sala], ['espectador', ver], ['control', ctl]]) p.on('pageerror', (e) => errores.push(`${n}: ${e.message}`));
   const until = async (page, fn, secs, what, arg) => {
     for (let i = 0; i < secs * 2; i++) {
       if (await page.evaluate(fn, arg)) return;
@@ -234,11 +236,88 @@ const must = (cond, msg) => {
     return 'las teclas L, Z y C no hacen nada';
   });
 
-  await check('si la sala deja de transmitir, el espectador lo dice y vuelve al loop', async () => {
+  console.log('La página de control:');
+  await check('página de control: pide su propia contraseña (la de mirar no sirve)', async () => {
+    await ctl.goto('http://127.0.0.1:8088/charlas-sys/control/', { waitUntil: 'load' });
+    await ctl.waitForSelector('#ver-gate.on', { timeout: 30000 });
+    await ctl.fill('#ver-gate input', CLAVE_VER);
+    await ctl.click('#ver-gate button');
+    await ctl.waitForFunction(() => /incorrecta/.test(document.querySelector('#ver-gate [data-err]').textContent), null, { timeout: 15000 });
+    await ctl.fill('#ver-gate input', CLAVE_CONTROL);
+    await ctl.click('#ver-gate button');
+    await until(ctl, () => /Sala transmitiendo/.test(document.querySelector('#ver-chip')?.textContent || '') && !!document.querySelector('#config [data-act="tecla"][data-k="1"]'), 30, 'la página de control ve la sala y la botonera');
+    const r = await ctl.evaluate(() => ({ url: location.search, placa: document.querySelector('#config [data-act="tecla"][data-k="1"]').textContent, sinMic: getComputedStyle(document.querySelector('#config [data-solo-sala]')).display }));
+    must(r.sinMic === 'none', 'la página de control muestra secciones que son sólo de la sala (micrófono, clave…)');
+    await ctl.screenshot({ path: path.join(OUT, '20-control.png') });
+    return `${r.url} · botón «${r.placa}» · sin micrófono ni clave`;
+  });
+
+  await check('página de control: la placa que se elige ahí la hace la sala (y la web la copia)', async () => {
+    await ctl.click('#config [data-act="tecla"][data-k="1"]');
+    await until(sala, () => window.poesia.show.state === 'artist', 15, 'la sala mostró la placa');
+    await until(ver, () => window.poesia.show.state === 'artist', 15, 'el espectador mostró la placa');
+    const n = await sala.evaluate(() => window.poesia.show.label());
+    await ctl.click('#config [data-act="tecla"][data-k="l"]');
+    await until(sala, () => window.poesia.show.state === 'loop', 15, 'la sala volvió al loop');
+    const log = fs.readFileSync(path.join(OUT, 'backend.log'), 'utf8');
+    must(/Control remoto: tecla 1/.test(log), 'el backend no registró la tecla de la página de control');
+    return n;
+  });
+
+  await check('página de control: ajustes que llegan a la sala (color de partículas, avisos de la web)', async () => {
+    const formatoAntes = await sala.evaluate(() => window.poesia.show.settings.formato);
+    await ctl.click('#config [data-act="lest-color"][data-color="#ccff00"]');
+    await sleep(600);
+    await ctl.uncheck('#config [data-web="aviso"]');
+    await until(sala, () => window.poesia.show.settings.loop_estilo?.color_particulas === '#ccff00' && window.poesia.show.settings.web_vista?.aviso === false, 20, 'la sala tomó los ajustes').catch(async (e) => {
+      const ver2 = (p) => p.evaluate(() => JSON.stringify({ le: window.poesia.show.settings.loop_estilo, wv: window.poesia.show.settings.web_vista }));
+      throw new Error(`${e.message} · sala ${await ver2(sala)} · control ${await ver2(ctl)}`);
+    });
+    await until(ver, () => window.poesia.show.settings.web_vista?.aviso === false, 15, 'el espectador tomó los ajustes');
+    const r = await sala.evaluate(() => ({ ocultos: window.poesia.show.settings.logos_ocultos, formato: window.poesia.show.settings.formato }));
+    must(r.formato === formatoAntes, `el formato de la sala cambió (${formatoAntes} → ${r.formato})`);
+    must((r.ocultos || []).includes('grupo-huentala'), 'Grupo Huentala no está en los logos ocultos');
+    return 'color #ccff00 · sin aviso de «no transmite» · formato de la sala intacto';
+  });
+
+  await check('si la sala deja de transmitir, el espectador vuelve al loop (y el aviso queda oculto)', async () => {
     backend.kill();
     await until(ver, () => !document.querySelector('#ver-chip').classList.contains('vivo'), 40, 'aviso de que no hay transmisión');
     await until(ver, () => window.poesia.show.state === 'loop', 10, 'el espectador volvió al loop');
-    return await ver.textContent('#ver-chip');
+    const r = await ver.evaluate(() => ({ texto: document.querySelector('#ver-chip').textContent, visible: getComputedStyle(document.querySelector('#ver-chip')).display !== 'none' }));
+    must(!r.visible, `se ve «${r.texto}» aunque se pidió ocultarlo`);
+    return `«${r.texto}» oculto`;
+  });
+
+  await check('sin la sala, la web muestra lo que se elige en la página de control', async () => {
+    await until(ctl, () => /sin transmitir/.test(document.querySelector('#ver-chip').textContent), 30, 'la página de control sabe que la sala no transmite');
+    await ctl.click('#config [data-act="tecla"][data-k="z"]');
+    await until(ver, () => window.poesia.show.state === 'flat', 15, 'el espectador mostró el cierre');
+    await ctl.click('#config [data-act="tecla"][data-k="1"]');
+    await until(ver, () => window.poesia.show.state === 'artist', 15, 'el espectador mostró la placa');
+    await sleep(2500);
+    // quien entra recién ve lo mismo (la escena queda guardada en el relé)
+    const otro = await (await browser.newContext()).newPage();
+    otro.on('pageerror', (e) => errores.push(`otro espectador: ${e.message}`));
+    await otro.setViewportSize({ width: 1200, height: 432 });
+    await otro.goto('http://127.0.0.1:8088/charlas-sys/?points=0&atlas=2048', { waitUntil: 'load' });
+    otro.on('console', (m) => fs.appendFileSync(path.join(OUT, 'otro-consola.log'), `${m.type()}: ${m.text()}\n`));
+    await otro.waitForSelector('#ver-gate.on', { timeout: 40000 }).catch(async (e) => {
+      await otro.screenshot({ path: path.join(OUT, '21-otro-sin-puerta.png') }).catch(() => {});
+      const d = await otro.evaluate(() => ({ gate: document.querySelector('#ver-gate')?.className, msg: document.querySelector('#ver-gate [data-msg]')?.textContent, chip: document.querySelector('#ver-chip')?.textContent, url: location.href, poesia: !!window.poesia })).catch((x) => x.message);
+      throw new Error(`${e.message.split('\n')[0]} · ${JSON.stringify(d)}`);
+    });
+    await otro.fill('#ver-gate input', CLAVE_VER);
+    await otro.click('#ver-gate button');
+    await until(otro, () => window.poesia?.show.state === 'artist', 25, 'el espectador nuevo ve la placa elegida');
+    await sleep(3000);
+    const st = await otro.evaluate(() => window.poesia.show.state);
+    must(st === 'artist', `el espectador nuevo se fue a «${st}»`);
+    await ver.screenshot({ path: path.join(OUT, '21-web-sin-sala.png') });
+    await otro.close();
+    await ctl.click('#config [data-act="tecla"][data-k="l"]');
+    await until(ver, () => window.poesia.show.state === 'loop', 15, 'el espectador volvió al loop');
+    return 'cierre → placa → loop, también para quien entra recién';
   });
 
   await check('sin errores de JavaScript en ninguna de las dos páginas', async () => {
@@ -274,13 +353,19 @@ const must = (cond, msg) => {
     // config.php escrito a mano en el servidor (claves tal cual): sigue funcionando
     const cfg = path.join(SITIO, 'charlas-sys', 'config.php');
     fs.writeFileSync(cfg, "<?php\n$CLAVE_EMISOR = 'escrita-a-mano-123';\n$CLAVE_ESPECTADOR = 'a-mano';\n");
-    await sleep(2600); // el PHP guarda el archivo compilado unos segundos antes de volver a leerlo
-    must((await post('entrar', { clave: 'a-mano' })).j.pase, 'con las claves escritas a mano no se pudo entrar');
+    // el PHP guarda el archivo compilado unos segundos antes de volver a leerlo
+    const conTiempo = async (fn) => {
+      for (let i = 0; i < 8; i++) {
+        await sleep(1500);
+        if (await fn()) return true;
+      }
+      return false;
+    };
+    must(await conTiempo(async () => !!(await post('entrar', { clave: 'a-mano' })).j.pase), 'con las claves escritas a mano no se pudo entrar');
     must((await post('entrar', { clave: CLAVE_VER })).s === 403, 'la contraseña anterior siguió valiendo');
     must((await post('pub', { eventos: [] }, { 'X-Clave-Emisor': 'escrita-a-mano-123' })).s === 200, 'con la clave escrita a mano no se pudo publicar');
     fs.writeFileSync(cfg, "<?php\n$CLAVE_EMISOR = 'CAMBIAR-por-una-clave-larga';\n$CLAVE_ESPECTADOR = 'CAMBIAR';\n");
-    await sleep(2600);
-    must((await post('estado', {})).j.configurado === false, 'con el ejemplo sin cambiar tiene que avisar que falta configurar');
+    must(await conTiempo(async () => (await post('estado', {})).j.configurado === false), 'con el ejemplo sin cambiar tiene que avisar que falta configurar');
     return 'huellas y claves escritas a mano · otra clave: rechazada · sin configurar: avisa';
   });
 

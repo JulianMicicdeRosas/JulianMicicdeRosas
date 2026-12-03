@@ -464,6 +464,11 @@ contraseña ve lo mismo que la pared, con cerca de un segundo de demora, y sólo
 - `npm run web` vuelve a armar la carpeta (`--logos <carpeta>` para llevar los logos de la sala; `--destino <carpeta>`
   para armarla directo en `web/elzorroazul.studio/charlas-sys/` del proyecto del sitio).
 - `?ver=1&rele=<dirección del api.php>` abre el modo espectador desde la página común (para probar).
+- **Página de control** (`https://elzorroazul.studio/charlas-sys/control/`, con su propia contraseña:
+  `npm run web:claves -- --control "…"`): el panel C desde cualquier lado. Elige loop, placas, tecla 0 y cierre, toca
+  la estética del loop (color de partículas con la paleta de la marca), los logos ocultos y qué avisos muestra la web
+  (por ejemplo, ocultar «La sala no está transmitiendo»). Con la sala transmitiendo, la sala lo hace; sin sala, maneja
+  directamente lo que ve la web. `--sin-control-remoto` (o `CONTROL_REMOTO=0`) hace que la sala no le haga caso.
 
 ## Pruebas
 

@@ -95,7 +95,8 @@ def test_ajustes_guardan_lo_nuevo():
     store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
     nuevos = {"dibujo_letras": "rampa", "ascii_v13": True, "loop_viejo_v13": True, "cero": {"palabras": 20}, "brillo": {"fondo": 0.5},
               "grabar": False, "carpeta_grabaciones": "x", "presentacion": "charlas", "titulo_solido_v12": True,
-              "loop_estilo": {"fondo": "telon"}, "estetica_v15": True, "titulo_flat_v16": True}
+              "loop_estilo": {"fondo": "telon"}, "estetica_v15": True, "titulo_flat_v16": True,
+              "logos_ocultos": ["x"], "logos_ocultos_v17": True, "web_vista": {"aviso": False}}
     store.update({**nuevos, "no_existe": 1})
     assert all(store.data.get(k) == v for k, v in nuevos.items()), "un ajuste nuevo no está en SettingsStore.KEYS"
     assert "no_existe" not in store.data
@@ -117,9 +118,10 @@ def test_difusion_publica_solo_lo_que_hace_falta():
     assert S.Difusion("https://ejemplo.org/x/api.php", "c", store).url == "https://ejemplo.org/x/api.php"
     for tipo in ("word_delta", "verse_completed", "art_direction", "speech", "estado"):
         d.tomar(tipo, {"x": 1})
-    for tipo in ("status", "devices", "inputs", "key_status", "grabacion", "cronograma", "logos", "hello", "settings", "mando"):
+    d.tomar("cronograma", {"dia": "2026-12-03"})  # para la página de control (el relé no se lo da a los espectadores)
+    for tipo in ("status", "devices", "inputs", "key_status", "grabacion", "logos", "hello", "settings", "mando"):
         d.tomar(tipo, {"clave": "no debe salir"})
-    assert [m["type"] for m in d.cola] == ["word_delta", "verse_completed", "art_direction", "speech", "estado"]
+    assert [m["type"] for m in d.cola] == ["word_delta", "verse_completed", "art_direction", "speech", "estado", "cronograma"]
     pub = d.ajustes_publicos()
     assert pub["artists"] == [{"name": "Ada"}] and pub["presentacion"] == "charlas"
     assert not {"device", "canal", "carpeta_grabaciones"} & set(pub), "salieron ajustes que son sólo de la sala"
@@ -131,6 +133,42 @@ def test_difusion_limita_el_nivel_de_voz():
         d.tomar("audio_reactive", {"rms": 0.5, "freq": 180, "level": 0.4, "db": -12, "bands": [1, 2, 3]})
     assert len(d.cola) == 1, "el nivel de voz tiene que salir a lo sumo 5 veces por segundo"
     assert set(d.cola[0]) == {"type", "rms", "freq", "level"}
+
+
+class _HubFalso:
+    def __init__(self):
+        self.emitidos = []
+
+    def emit(self, type_, **payload):
+        self.emitidos.append((type_, payload))
+
+
+def test_control_remoto_teclas_y_ajustes():
+    store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
+    store.update({"device": "Mic de la sala", "formato": "8400x690/3175,1775,3450", "presentacion": "flat"})
+    hub = _HubFalso()
+    d = S.Difusion("https://ejemplo.org/c", "clave", store, hub)
+    d.atender({"ctl_n": 7, "ctl": [{"i": 6, "type": "mando", "key": "1", "action": ""},
+                                   {"i": 7, "type": "mando", "key": "rm -rf", "action": "borrar"},
+                                   {"i": 8, "type": "mando", "key": "", "action": "grabar"}],
+               "ajustes_ctl_n": 3, "ajustes_ctl": {"presentacion": "charlas", "device": "otro", "formato": "1920x690",
+                                                   "web_vista": {"aviso": False}, "no_existe": 1}})
+    assert d.ctl_n == 7 and d.ajustes_ctl_n == 3
+    mandos = [p for t, p in hub.emitidos if t == "mando"]
+    assert mandos == [{"key": "1", "action": ""}, {"key": "", "action": "grabar"}], mandos
+    assert store.data["presentacion"] == "charlas" and store.data["web_vista"] == {"aviso": False}
+    assert store.data["device"] == "Mic de la sala" and store.data["formato"] == "8400x690/3175,1775,3450", "el control remoto cambió algo de la sala"
+    assert "no_existe" not in store.data
+    assert any(t == "settings" for t, _ in hub.emitidos)
+
+
+def test_control_remoto_apagado():
+    store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
+    hub = _HubFalso()
+    d = S.Difusion("https://ejemplo.org/c", "clave", store, hub, control=False)
+    d.atender({"ctl_n": 2, "ctl": [{"i": 2, "type": "mando", "key": "z", "action": ""}], "ajustes_ctl_n": 1, "ajustes_ctl": {"presentacion": "charlas"}})
+    assert not hub.emitidos and store.data.get("presentacion") != "charlas"
+    assert d.ctl_n == 2, "aunque no haga caso, avanza: si no, al prenderlo haría todo lo viejo junto"
 
 
 if __name__ == "__main__":

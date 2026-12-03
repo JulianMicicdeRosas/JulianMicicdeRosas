@@ -104,7 +104,8 @@ export const DEFAULT_SETTINGS = {
   // estética del loop, como las placas del festival: fondo 'orbital' (la nube de puntos de flatfestival.org) ·
   // 'telon' (el muro de palabras de antes) · 'ambos'; tarjetas de logos con etiqueta FLAT, marco y título; grilla
   // tenue; bloques de píxeles en el color de acento; etiqueta de lugar; tamaño de la figura orbital
-  loop_estilo: { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1 },
+  loop_estilo: { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1, color_particulas: '#ffffff' },
+  logos_ocultos: ['grupo-huentala'], // parte del nombre del archivo: esos logos no salen en el loop (panel C → Loop)
   // brillo (1 = normal): telón y letras que caen · palabras, nombres y títulos · logos, título sólido y dibujos
   brillo: { fondo: 1, palabras: 1, cosas: 1 },
   // franjas negras: tramos del ancho (px del formato) donde no se escribe nada y la salida queda en negro

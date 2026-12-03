@@ -31,6 +31,9 @@ const ANIM_NAMES = { clasica: 'clásica', muro: 'muro', cruce: 'cruce', constela
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// paleta del manual de marca FLAT (acento, color de las partículas)
+const MARCA_COLORES = [['#ff9898', 'Rosa'], ['#9999ff', 'Ciclo Refracción'], ['#3333cb', 'Cinema Liminal'], ['#cccccc', 'Talleres y charlas'], ['#9900cc', 'Espacio Inmersivo'], ['#30d618', 'Blockchain'], ['#0074ff', 'Hackatón'], ['#ccff00', 'Conexión Sonora'], ['#e6005c', 'Exposición'], ['#8ecddd', 'Órbita Performer']];
+
 export class ConfigPanel {
   constructor({ getSettings, onChange, onDevice, onChannel, onChannel2, onSetRec, onShowPrompt, requestDevices, onScanLogos, onSaveKey, onRecord, onStop, onPreviewStyle, defaultPrompt }) {
     this.onPreviewStyle = onPreviewStyle;
@@ -47,6 +50,8 @@ export class ConfigPanel {
     this.onSetRec = onSetRec;
     this.onCronograma = arguments[0].onCronograma;
     this.onOpenPage = arguments[0].onOpenPage;
+    this.onKey = arguments[0].onKey; // botonera «Escena»: una tecla del show
+    this.remoto = !!arguments[0].remoto; // página de control por internet: sin lo que es sólo de la PC de la sala
     this.crono = null;
     this.onShowPrompt = onShowPrompt;
     this.requestDevices = requestDevices;
@@ -59,6 +64,7 @@ export class ConfigPanel {
 
     const el = document.createElement('div');
     el.id = 'config';
+    if (this.remoto) el.classList.add('remoto');
     el.innerHTML = `
       <header><h1><span data-pres-title>FLAT</span> · operación</h1><span class="saved" data-saved></span><button data-act="close">Cerrar (C)</button></header>
       <section>
@@ -66,6 +72,10 @@ export class ConfigPanel {
         <dl class="keys">${SHORTCUTS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
         <div class="state">Estado: <b data-state>—</b></div>
         <p class="hint warn" data-notice></p>
+        <h2>Escena</h2>
+        <div class="escena" data-escena></div>
+        <p class="hint">Lo mismo que las teclas: el loop, una placa (artista o disertante), sólo palabras (0) o el cierre.
+        Los nombres de las placas se cargan en «Artistas» o con el «Cronograma del día».</p>
         <div class="row rec">
           <button data-act="record" class="rec-on">● Grabar (S)</button>
           <button data-act="stop" class="rec-off">■ Detener (P)</button>
@@ -125,7 +135,7 @@ export class ConfigPanel {
           <span class="unit" data-brand-font>—</span>
         </div>
         <div class="swatches" title="colores del manual FLAT: clic = acento">
-          ${[['#ff9898', 'Rosa'], ['#9999ff', 'Ciclo Refracción'], ['#3333cb', 'Cinema Liminal'], ['#cccccc', 'Talleres y charlas'], ['#9900cc', 'Espacio Inmersivo'], ['#30d618', 'Blockchain'], ['#0074ff', 'Hackatón'], ['#ccff00', 'Conexión Sonora'], ['#e6005c', 'Exposición'], ['#8ecddd', 'Órbita Performer']]
+          ${MARCA_COLORES
             .map(([c, n]) => `<button data-act="swatch" data-color="${c}" title="${n} ${c}" style="background:${c}"></button>`).join('')}
         </div>
         <p class="hint">Manual de marca FLAT: Geist Mono (títulos, nombres, muro, figuras) y Roboto (texto). Acento por
@@ -165,7 +175,7 @@ export class ConfigPanel {
         <p class="hint">Cada palabra dicha ocupa 1, 2 o 3 módulos de alto (las palabras clave y las dichas con más voz,
         más grandes), siempre alineada a la grilla. Llena la pared en orden de lectura; al completarla reescribe desde arriba.</p>
       </section>
-      <section>
+      <section data-solo-sala>
         <h2>Clave de OpenAI</h2>
         <div class="row">
           <input data-key type="password" placeholder="pega acá tu clave (sk-…)" autocomplete="off" spellcheck="false">
@@ -175,7 +185,7 @@ export class ConfigPanel {
         <p class="hint">Se guarda en el Llavero de la Mac (fuera de la carpeta del proyecto): actualizar o volver a
         descargar no la borra. Al guardarla, la transcripción se reconecta sola.</p>
       </section>
-      <section>
+      <section data-solo-sala>
         <h2>Micrófono</h2>
         <div class="row">
           <select data-device><option value="">(micrófono por defecto del sistema)</option></select>
@@ -312,6 +322,14 @@ export class ConfigPanel {
           </select>
         </div>
         <div class="slider"><span>Tamaño de las figuras</span><input type="range" min="0.4" max="2" step="0.05" data-lest="tamano"><output></output></div>
+        <div class="row">
+          <span>Color de las partículas:</span>
+          <input type="color" data-lest="color_particulas" title="color de las figuras de puntos">
+        </div>
+        <div class="swatches" title="colores del manual FLAT: clic = color de las partículas">
+          ${[['#ffffff', 'Blanco (como en flatfestival.org)'], ...MARCA_COLORES]
+            .map(([c, n]) => `<button data-act="lest-color" data-color="${c}" title="${n} ${c}" style="background:${c}"></button>`).join('')}
+        </div>
         <div class="row"><label><input type="checkbox" data-lest="tarjeta"> Tarjeta en los logos y el título (etiqueta FLAT, marco punteado, «ORGANIZA», «ACOMPAÑA»…)</label></div>
         <div class="row"><label><input type="checkbox" data-lest="grilla"> Grilla fina de fondo</label></div>
         <div class="row"><label><input type="checkbox" data-lest="bloques"> Bloques de color que saltan</label></div>
@@ -319,10 +337,25 @@ export class ConfigPanel {
           <span>Etiqueta de abajo:</span>
           <input data-lest="etiqueta" maxlength="24" placeholder="MMAMM">
         </div>
+        <div class="row">
+          <span>Logos ocultos:</span>
+          <input data-ocultos placeholder="grupo-huentala, otro-logo" title="parte del nombre del archivo, separados por coma">
+        </div>
+        <p class="hint">Logos ocultos: parte del nombre del archivo (p. ej. <code>grupo-huentala</code>), separados por coma. No salen
+        en la sala ni en la página web, aunque el archivo siga en la carpeta.</p>
         <p class="hint">El color de los bloques y las etiquetas es el «acento» de la marca (arriba, en «Marca FLAT»). Para volver al loop
         anterior: fondo «Telón de palabras» y destildar tarjeta, grilla y bloques.</p>
       </section>
       <section>
+        <h2>Página web (elzorroazul.studio/charlas-sys)</h2>
+        <div class="row"><label><input type="checkbox" data-web="en_vivo"> Mostrar «● EN VIVO» cuando la sala transmite</label></div>
+        <div class="row"><label><input type="checkbox" data-web="aviso"> Mostrar «La sala no está transmitiendo en este momento»</label></div>
+        <div class="row"><label><input type="checkbox" data-web="boton"> Mostrar el botón de vista (sala completa / mi pantalla)</label></div>
+        <p class="hint">Sólo cambia lo que ve quien mira la página web; la pared de la sala no muestra nada de esto.
+        Mientras la sala no transmite, la página web muestra lo que se elige en la página de control
+        (<code>charlas-sys/control</code>); si nadie eligió nada, el loop.</p>
+      </section>
+      <section data-solo-sala>
         <h2>Formato de salida</h2>
         <p class="hint">Tamaño del cuadro proyectado. Con un formato fijo la imagen se compone para esa proporción y se
         centra en la ventana (lo que sobra queda negro). Escribe otro como «ancho x alto»; con «@N» los primeros N px
@@ -346,7 +379,7 @@ export class ConfigPanel {
           <input data-formato-otro type="text" placeholder="ancho x alto" style="width:9em">
         </div>
       </section>
-      <section>
+      <section data-solo-sala>
         <h2>Franjas negras (sin palabras)</h2>
         <p class="hint">Tramos del ancho donde <b>no aparece nada</b>: quedan en negro y las palabras, el verso, el
         título y los logos se acomodan en el resto. Arrastrar sobre la barra para marcar una franja (clic en una franja
@@ -461,9 +494,25 @@ export class ConfigPanel {
   }
 
   // ── render ───────────────────────────────────────────────────────────────
+  /** Botonera «Escena»: loop, pasos del loop, placas con nombre, tecla 0 y cierre. */
+  _renderEscena(artists) {
+    const box = this.$('[data-escena]');
+    if (!box) return;
+    const placas = artists
+      .map((a, i) => ({ k: artistKey(a, i), n: String(a?.name || '').trim() }))
+      .filter((x) => x.k && x.n);
+    const b = (k, txt, cls = '') => `<button data-act="tecla" data-k="${esc(k)}" class="${cls}" title="tecla ${esc(k === 'arrowleft' ? '←' : k === 'arrowright' ? '→' : k.toUpperCase())}">${esc(txt)}</button>`;
+    const html = `<div class="row">${b('l', 'Loop (L)')}${b('arrowleft', '← paso')}${b('arrowright', 'paso →')}${b('0', 'Sólo palabras (0)')}${b('z', 'Cierre (Z)')}</div>
+      <div class="row placas">${placas.map((x) => b(x.k, `${x.k.toUpperCase()} · ${x.n}`)).join('') || '<span class="unit">Sin placas: cargar nombres en «Artistas».</span>'}</div>`;
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+
   render() {
     const s = this.getSettings();
     const artists = s.artists || [];
+    this._renderEscena(artists);
+    const web = { en_vivo: true, aviso: true, boton: true, ...(s.web_vista || {}) };
+    for (const el of this.el.querySelectorAll('[data-web]')) el.checked = web[el.dataset.web] !== false;
     // teclas repetidas: gana el primero; al otro se le avisa
     const keyIssue = (i) => {
       const k = artistKey(artists[i], i);
@@ -567,7 +616,9 @@ export class ConfigPanel {
       if (document.activeElement !== el) el.value = v;
       if (el.type === 'range') el.nextElementSibling.textContent = el.dataset.brillo ? (+v).toFixed(2) : String(v);
     }
-    const lest = { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1, ...(s.loop_estilo || {}) };
+    const lest = { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1, color_particulas: '#ffffff', ...(s.loop_estilo || {}) };
+    const oc = this.$('[data-ocultos]');
+    if (document.activeElement !== oc) oc.value = (s.logos_ocultos || []).join(', ');
     for (const el of this.el.querySelectorAll('[data-lest]')) {
       const v = lest[el.dataset.lest];
       if (el.type === 'checkbox') el.checked = v !== false;
@@ -1145,6 +1196,8 @@ export class ConfigPanel {
     else if (act === 'down') this._commit((s) => move(s[list], +1));
     else if (act === 'del') this._commit((s) => s[list].splice(i, 1));
     else if (act === 'reset-prompt') this._commit((s) => (s.prompt_estetica = ''));
+    else if (act === 'tecla') this.onKey?.(ev.target.closest('[data-k]').dataset.k);
+    else if (act === 'lest-color') this._commit((s) => (s.loop_estilo = { ...(s.loop_estilo || {}), color_particulas: ev.target.dataset.color.toLowerCase() }));
     else if (act === 'swatch') this._commit((s) => (s.marca = { ...(s.marca || {}), acento: ev.target.dataset.color.toUpperCase() }));
     else if (act === 'open-logos') this.onOpenFolder?.('logos');
     else if (act === 'open-rec') this.onOpenFolder?.('grabaciones');
@@ -1297,6 +1350,17 @@ export class ConfigPanel {
       const grp = t.dataset.cero ? 'cero' : 'brillo', k = t.dataset.cero || t.dataset.brillo;
       if (t.type === 'range') t.nextElementSibling.textContent = grp === 'brillo' ? (+t.value).toFixed(2) : t.value;
       this._commit((s) => (s[grp] = { ...(s[grp] || {}), [k]: t.type === 'range' ? +t.value : t.value }), false);
+      return;
+    }
+    if (t.dataset.web) {
+      if (ev.type !== 'change') return;
+      this._commit((s) => (s.web_vista = { en_vivo: true, aviso: true, boton: true, ...(s.web_vista || {}), [t.dataset.web]: t.checked }), false);
+      return;
+    }
+    if (t.matches('[data-ocultos]')) {
+      if (ev.type !== 'change') return;
+      const lista = [...new Set(t.value.split(',').map((x) => x.trim()).filter(Boolean))];
+      this._commit((s) => (s.logos_ocultos = lista), false);
       return;
     }
     if (t.dataset.lest) {

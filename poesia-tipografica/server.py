@@ -247,7 +247,7 @@ class SettingsStore:
             "marca", "muro", "formato", "canal", "canal2", "forma_grilla", "grilla_preset", "tratamiento",
             "inicio_por_voz", "umbral_voz", "presentacion", "grabar", "carpeta_grabaciones", "cero", "brillo", "dibujo_letras", "franjas", "loop_estilo",
             # marcas de migración: que una corrección automática se aplique una sola vez (y no pise lo elegido)
-            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "estetica_v15", "titulo_flat_v16", "formato_v9", "formato_v10", "imagenes_v7")
+            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "estetica_v15", "titulo_flat_v16", "logos_ocultos", "logos_ocultos_v17", "web_vista", "formato_v9", "formato_v10", "imagenes_v7")
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -582,19 +582,27 @@ class Difusion:
 
     Se activa con DIFUSION_URL y DIFUSION_CLAVE en .env. Si el relé no responde, el show sigue igual."""
 
-    TIPOS = {"word_delta", "verse_completed", "verse_discard", "art_direction", "speech", "estado", "audio_reactive"}
+    TIPOS = {"word_delta", "verse_completed", "verse_discard", "art_direction", "speech", "estado", "audio_reactive", "cronograma"}
     # ajustes que son de esta computadora y no hacen falta para dibujar
     LOCALES = {"device", "canal", "canal2", "grabar", "carpeta_grabaciones", "franjas"}
+    # lo que la página de control (por internet) no puede cambiar en la sala: el micrófono, las grabaciones y cómo está
+    # armada la proyección (formato y franjas dependen de los proyectores de esta sala)
+    NO_REMOTOS = LOCALES | {"formato"}
+    TECLA_REMOTA = re.compile(r"^(arrowright|arrowleft|[a-z0-9])$")
 
-    def __init__(self, url: str, clave: str, settings: "SettingsStore", hub: "FrontendHub | None" = None) -> None:
+    def __init__(self, url: str, clave: str, settings: "SettingsStore", hub: "FrontendHub | None" = None,
+                 control: bool = True) -> None:
         self.url = url if "?" in url else url.rstrip("/") + ("" if url.rstrip("/").endswith(".php") else "/api.php")
         self.clave = clave
         self.settings = settings
         self.hub = hub
+        self.control = control  # aceptar lo que se elige en la página de control (charlas-sys/control)
         self.cola: deque[dict[str, Any]] = deque(maxlen=3000)
         self._audio_at = 0.0
         self._ajustes = ""
         self.estado = ""
+        self.ctl_n = -1          # último pedido de la página de control ya atendido (-1: recién arrancada)
+        self.ajustes_ctl_n = -1  # últimos ajustes de la página de control ya tomados
 
     def tomar(self, type_: str, payload: dict[str, Any]) -> None:
         """Lo llama el hub con cada mensaje que emite; se queda con lo que le sirve a un espectador."""
@@ -620,6 +628,46 @@ class Difusion:
                 data["marca"]["fuente"] = ""
         return data
 
+    def atender(self, resp: dict[str, Any]) -> None:
+        """Lo que la página de control pidió (viene en la respuesta del relé): teclas del show, ajustes y cronograma.
+        Llega como si lo hubiera apretado una ventana de control de esta misma sala."""
+        pedidos = resp.get("ctl") or []
+        if isinstance(resp.get("ctl_n"), int):
+            self.ctl_n = resp["ctl_n"]
+        ajustes = resp.get("ajustes_ctl")
+        if isinstance(resp.get("ajustes_ctl_n"), int):
+            self.ajustes_ctl_n = resp["ajustes_ctl_n"]
+        if not self.control:
+            return
+        for p in pedidos if isinstance(pedidos, list) else []:
+            if not isinstance(p, dict):
+                continue
+            if p.get("type") == "mando":
+                key, action = str(p.get("key") or "").lower()[:20], str(p.get("action") or "")[:20]
+                if action in ("grabar", "detener") or self.TECLA_REMOTA.match(key):
+                    log.info("Control remoto: %s", f"tecla {key.upper()}" if key else action)
+                    if self.hub is not None:
+                        self.hub.emit("mando", key=key if self.TECLA_REMOTA.match(key) else "", action=action)
+            elif p.get("type") == "cronograma":
+                try:
+                    day = dt.date.fromisoformat(str(p.get("fecha") or "")) if p.get("fecha") else None
+                except ValueError:
+                    day = None
+                asyncio.get_running_loop().create_task(self._cronograma(day))
+        if isinstance(ajustes, dict):
+            nuevos = {k: v for k, v in ajustes.items() if k not in self.NO_REMOTOS}
+            self.settings.update(nuevos)
+            log.info("Control remoto: ajustes nuevos desde la página de control")
+            if self.hub is not None:
+                self.hub.emit("settings", settings=self.settings.data)
+
+    async def _cronograma(self, day: "dt.date | None") -> None:
+        c = await asyncio.to_thread(cronograma_for, day)
+        if self.hub is not None:
+            self.hub.emit("cronograma", **c)  # sale también por la difusión (TIPOS): lo recibe la página de control
+        else:
+            self.tomar("cronograma", c)
+
     def _aviso(self, estado: str) -> None:
         if estado == self.estado:
             return
@@ -640,15 +688,20 @@ class Difusion:
                     lote.append({"type": "settings", "settings": json.loads(ajustes)})
                 while self.cola and len(lote) < 600:
                     lote.append(self.cola.popleft())
-                # sin novedades igual se saluda cada 5 s: así la página sabe que la sala está transmitiendo
-                if not lote and time.monotonic() - ultimo < 5:
+                # sin novedades igual se saluda cada segundo: así la página sabe que la sala está transmitiendo y la
+                # sala se entera de lo que se elige en la página de control
+                if not lote and time.monotonic() - ultimo < 1.0:
                     continue
                 try:
-                    r = await http.post(self.url, params={"a": "pub"}, json={"eventos": lote},
-                                        headers={"X-Clave-Emisor": self.clave})
+                    r = await http.post(self.url, params={"a": "pub"}, headers={"X-Clave-Emisor": self.clave},
+                                        json={"eventos": lote, "ctl_n": self.ctl_n, "ajustes_ctl_n": self.ajustes_ctl_n})
                     if r.status_code == 200 and r.json().get("ok"):
                         if lote and lote[0]["type"] == "settings":
                             self._ajustes = ajustes
+                        try:
+                            self.atender(r.json())
+                        except Exception as exc:  # noqa: BLE001
+                            log.warning("Control remoto: no pude atender un pedido (%s)", exc)
                         ultimo, espera = time.monotonic(), 0.35
                         self._aviso("ok")
                         continue
@@ -3167,9 +3220,11 @@ async def main_async(args: argparse.Namespace) -> None:
     # espejo en vivo: la página alojada (p. ej. elzorroazul.studio/charlas-sys) muestra lo mismo que la sala
     dif_url, dif_clave = os.environ.get("DIFUSION_URL", "").strip(), os.environ.get("DIFUSION_CLAVE", "").strip()
     if dif_url and dif_clave and not args.no_difusion:
-        hub.difusion = Difusion(dif_url, dif_clave, settings, hub)
+        control = not args.sin_control_remoto and os.environ.get("CONTROL_REMOTO", "1").strip().lower() not in ("0", "no", "false")
+        hub.difusion = Difusion(dif_url, dif_clave, settings, hub, control=control)
         tasks.append(supervised("difusion", hub.difusion.run))
-        log.info("Difusión en vivo activada → %s", hub.difusion.url)
+        log.info("Difusión en vivo activada → %s%s", hub.difusion.url,
+                 " · acepta la página de control" if control else " · sin página de control")
     elif dif_url:
         log.warning("DIFUSION_URL está puesta pero falta DIFUSION_CLAVE: no se publica nada")
     if audio is not None:
@@ -3588,6 +3643,8 @@ def main() -> None:
     parser.add_argument("--no-record", action="store_true", help="no grabar la sesión (audio + eventos)")
     parser.add_argument("--no-difusion", action="store_true",
                         help="no publicar el show en la página alojada aunque DIFUSION_URL esté en .env")
+    parser.add_argument("--sin-control-remoto", action="store_true",
+                        help="publicar en la página alojada, pero no hacer caso a su página de control (también: CONTROL_REMOTO=0)")
     parser.add_argument("--audio-archivo", default="", metavar="WAV",
                         help="prueba sin micrófono: este .wav entra como si fuera la voz (en bucle)")
     parser.add_argument("--replay", default="", metavar="CARPETA",

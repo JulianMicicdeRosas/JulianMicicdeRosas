@@ -85,7 +85,7 @@ function generarFigura(n, arr) {
 
 const vertexShader = /* glsl */ `
   uniform float uTime; uniform float uProgress; uniform float uVibration; uniform float uMorphProgress; uniform float uRingReveal;
-  uniform float uFade; uniform float uGain; uniform float uK; uniform float uD; uniform float uPx; uniform vec3 uCenter; uniform mat3 uRot;
+  uniform float uFade; uniform float uGain; uniform vec3 uTint; uniform float uK; uniform float uD; uniform float uPx; uniform vec3 uCenter; uniform mat3 uRot;
   attribute vec3 aTargetPosition; attribute float aRandom; attribute float aType; varying vec3 vColor;
   vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x,289.0);}
   vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
@@ -108,7 +108,7 @@ const vertexShader = /* glsl */ `
     vec3 scatterDir=normalize(disturbedPos+ringTurbulence*0.25+vec3(0.001));newPos=disturbedPos+scatterDir*(pow(ringProgress*1.4,1.7)*12.0*(0.8+aRandom*0.4));
     if(uVibration>0.01){vec3 vibNoise=vec3(snoise(p*8.0+vec3(uTime*20.0,0.0,0.0)),snoise(p*8.0+vec3(0.0,uTime*20.0,0.0)),snoise(p*8.0+vec3(0.0,0.0,uTime*20.0)));newPos+=vibNoise*0.08*uVibration;}
     }
-    vec3 baseColor=vec3(0.45,0.45,0.48);vec3 highlightColor=vec3(0.95,0.95,1.0);vec3 lightDir=normalize(vec3(0.8,1.0,0.5));vec3 normal=normalize(newPos+vec3(0.0001));float diff=max(dot(normal,lightDir),0.0);vColor=mix(baseColor,highlightColor,diff*0.7)*uFade*uGain;
+    vec3 baseColor=vec3(0.45,0.45,0.48);vec3 highlightColor=vec3(0.95,0.95,1.0);vec3 lightDir=normalize(vec3(0.8,1.0,0.5));vec3 normal=normalize(newPos+vec3(0.0001));float diff=max(dot(normal,lightDir),0.0);vColor=mix(baseColor,highlightColor,diff*0.7)*uTint*uFade*uGain;
     float reveal=(aType<0.5)?1.0:smoothstep(aRandom-0.12,aRandom+0.12,uRingReveal);
     // perspectiva propia de esta pared: la figura gira alrededor de su centro y se proyecta sobre el plano del show
     vec3 local=uRot*newPos*uK;
@@ -134,6 +134,7 @@ export class FondoOrbital {
     this.geo = null; // se arma recién cuando hace falta (35 000 puntos)
     this.clouds = [];
     this.fade = 0;
+    this.tint = new THREE.Color(1, 1, 1); // color de las partículas (panel C → Estética del loop)
     this.progress = 0;
     this.cycleN = -1;
     this.baked = false;
@@ -164,7 +165,7 @@ export class FondoOrbital {
       fragmentShader,
       uniforms: {
         uTime: { value: 0 }, uProgress: { value: 0 }, uVibration: { value: 0 }, uMorphProgress: { value: 0 }, uRingReveal: { value: 1 },
-        uFade: { value: 0 }, uGain: { value: 1 }, uK: { value: 160 }, uD: { value: 1200 }, uPx: { value: 1 },
+        uFade: { value: 0 }, uGain: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uK: { value: 160 }, uD: { value: 1200 }, uPx: { value: 1 },
         uCenter: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() },
       },
       transparent: false,
@@ -192,8 +193,17 @@ export class FondoOrbital {
    * @param on      si tiene que verse (aparece y se va con un fundido)
    * @param walls   paredes en unidades del mundo: [{x0, x1}]
    * @param H       alto del mundo · bufH: alto del lienzo en px · gain: brillo · size: tamaño de la figura (1 = como el sitio)
+   * @param color   color de las partículas ('#ffffff' = como en flatfestival.org)
    */
-  update(dt, { on, walls, H, bufH, gain = 1, size = 1 }) {
+  update(dt, { on, walls, H, bufH, gain = 1, size = 1, color = '#ffffff' }) {
+    if (color !== this._color) {
+      this._color = color;
+      try {
+        this.tint.set(color);
+      } catch {
+        this.tint.set('#ffffff');
+      }
+    }
     this.fade += ((on ? 1 : 0) - this.fade) * (1 - Math.exp(-dt * (on ? 1.2 : 2.5)));
     if (this.fade < 0.004 && !on) {
       this.group.visible = false;
@@ -239,6 +249,7 @@ export class FondoOrbital {
       u.uMorphProgress.value = morph;
       u.uFade.value = this.fade;
       u.uGain.value = gain;
+      u.uTint.value.copy(this.tint);
       u.uK.value = k;
       u.uD.value = 7.5 * k;
       u.uPx.value = bufH / 810;
