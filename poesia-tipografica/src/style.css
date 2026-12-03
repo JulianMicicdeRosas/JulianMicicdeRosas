@@ -759,3 +759,19 @@ body.hide-cursor * {
 body.hide-cursor #ver-vista {
   opacity: 0; /* se esconde con el cursor, a los 2,5 s sin mover el mouse */
 }
+
+/* loop: grilla tenue y bloques de píxeles (encima del fondo, debajo de logos y título) */
+#loopdeco {
+  position: fixed;
+  left: var(--fx, 0);
+  top: var(--fy, 0);
+  width: var(--fw, 100%);
+  height: var(--fh, 100%);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+#loopdeco.on {
+  opacity: 1;
+}

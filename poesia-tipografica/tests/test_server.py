@@ -94,7 +94,8 @@ def test_cronograma_dia_sin_actividades():
 def test_ajustes_guardan_lo_nuevo():
     store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
     nuevos = {"dibujo_letras": "rampa", "ascii_v13": True, "loop_viejo_v13": True, "cero": {"palabras": 20}, "brillo": {"fondo": 0.5},
-              "grabar": False, "carpeta_grabaciones": "x", "presentacion": "charlas", "titulo_solido_v12": True}
+              "grabar": False, "carpeta_grabaciones": "x", "presentacion": "charlas", "titulo_solido_v12": True,
+              "loop_estilo": {"fondo": "telon"}, "estetica_v15": True, "titulo_flat_v16": True}
     store.update({**nuevos, "no_existe": 1})
     assert all(store.data.get(k) == v for k, v in nuevos.items()), "un ajuste nuevo no está en SettingsStore.KEYS"
     assert "no_existe" not in store.data

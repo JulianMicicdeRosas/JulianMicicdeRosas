@@ -194,12 +194,98 @@ export class LogoStage {
     const g = buf.getContext('2d');
     const A = this.area || { w: 0.8, h: 0.62 }; // fracción de la pared de frente que ocupan los logos
     const F = frontWall(), fx0 = W * F.x0, fw = W * (F.x1 - F.x0);
-    const aw = fw * A.w, ah = H * A.h;
+    let aw = fw * A.w, ah = H * A.h, ax = fx0 + (fw - aw) / 2, ay = (H - ah) / 2;
+    // tarjeta con la estética de las placas de FLAT: etiqueta lima «F L A T», marco punteado, título de sección
+    this.bounds = null; // zona ocupada, en fracción del cuadro: los bloques de píxeles del loop no la pisan
+    const box = this.tarjeta ? this._card(g, this.tarjeta, { fx0, fw, H, ax, ay, aw, ah }) : null;
+    if (box) ({ x: ax, y: ay, w: aw, h: ah } = box);
+    if (!this.bounds) {
+      const m = H * 0.06;
+      this.bounds = { x0: (ax - m) / W, x1: (ax + aw + m) / W, y0: (ay - m) / H, y1: (ay + ah + m) / H };
+    }
     const rects = layoutLogos(page.map((c) => c.width / c.height), aw, ah);
     // dónde quedó cada uno, en px del lienzo (el título sólido se desarma desde ahí)
-    this.rects = rects.map((r) => ({ x: fx0 + (fw - aw) / 2 + r.x, y: (H - ah) / 2 + r.y, w: r.w, h: r.h }));
+    this.rects = rects.map((r) => ({ x: ax + r.x, y: ay + r.y, w: r.w, h: r.h }));
     page.forEach((c, i) => g.drawImage(c, this.rects[i].x, this.rects[i].y, this.rects[i].w, this.rects[i].h));
     return buf;
+  }
+
+  /**
+   * Dibuja la tarjeta (como las placas de Conexión Sonora) y devuelve el rectángulo que queda para los logos.
+   *   { titulo, etiqueta, acento, solo }   solo: sin panel ni marco (el título del loop va sobre el fondo, con la
+   *                                         etiqueta arriba y la de lugar abajo)
+   */
+  _card(g, T, { fx0, fw, H, ax, ay, aw, ah }) {
+    const acento = T.acento || '#ccff00';
+    const hs = Math.round(H * 0.082); // alto de la etiqueta FLAT
+    const mono = (w, px) => `${w} ${Math.round(px)}px "Geist Mono", "IBM Plex Mono", Consolas, monospace`;
+    const spaced = (txt, em) => {
+      if ('letterSpacing' in g) g.letterSpacing = `${em}em`;
+      return txt;
+    };
+    // panel: casi toda la pared de frente (o, sin panel, el área del título)
+    const pw = T.solo ? aw : fw * 0.9, ph = T.solo ? ah + hs * 3.2 : H * 0.86;
+    const px0 = T.solo ? ax : fx0 + (fw - pw) / 2, py0 = (H - ph) / 2;
+    const line = Math.max(1, Math.round(H / 500));
+    const W = g.canvas.width, m = H * 0.03;
+    this.bounds = { x0: (px0 - m) / W, x1: (px0 + pw + m) / W, y0: (py0 - m) / H, y1: (py0 + ph + m) / H };
+    if (!T.solo) {
+      g.fillStyle = 'rgba(0,0,0,0.8)'; // el fondo orbital no compite con los logos
+      g.fillRect(px0, py0 + hs, pw, ph - hs);
+      g.save();
+      g.strokeStyle = 'rgba(214,224,180,0.5)';
+      g.lineWidth = line;
+      g.setLineDash([line, line * 3]);
+      g.strokeRect(px0 + line / 2, py0 + hs + line / 2, pw - line, ph - hs - line);
+      g.restore();
+    }
+    // etiqueta «F L A T» en lima y el nombre del festival
+    const tagW = hs * 3.75;
+    g.fillStyle = acento;
+    g.fillRect(px0, py0, tagW, hs);
+    g.fillStyle = '#000';
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.font = mono(700, hs * 0.66);
+    [...'FLAT'].forEach((ch, i) => g.fillText(ch, px0 + tagW * (0.14 + i * 0.24), py0 + hs * 0.54));
+    g.textAlign = 'left';
+    g.font = mono(500, hs * 0.27);
+    const nombre = spaced('FESTIVAL LATINOAMERICANO', 0.14);
+    g.fillStyle = 'rgba(0,0,0,0.82)'; // el nombre del festival se lee aunque atrás pase el telón de palabras
+    g.fillRect(px0 + tagW, py0, g.measureText(nombre).width + hs * 0.6, hs);
+    g.fillStyle = 'rgba(244,241,234,0.78)';
+    g.fillText(nombre, px0 + tagW + hs * 0.3, py0 + hs * 0.33);
+    g.fillText('DE ARTE & TECNOLOGÍA', px0 + tagW + hs * 0.3, py0 + hs * 0.68);
+    if ('letterSpacing' in g) g.letterSpacing = '0em';
+    // etiqueta de abajo (lugar): recuadro lima con texto negro
+    let foot = 0;
+    if (T.etiqueta) {
+      const fh = hs * 0.66;
+      g.font = mono(700, fh * 0.42);
+      const txt = spaced(String(T.etiqueta).toUpperCase(), 0.18);
+      const tw = g.measureText(txt).width + fh * 1.1;
+      const fy = py0 + ph - fh - (T.solo ? 0 : hs * 0.28), fx = px0 + (T.solo ? 0 : hs * 0.28);
+      g.fillStyle = acento;
+      g.fillRect(fx, fy, tw, fh);
+      g.fillStyle = '#000';
+      g.fillText(txt, fx + fh * 0.5, fy + fh * 0.54);
+      if ('letterSpacing' in g) g.letterSpacing = '0em';
+      foot = fh + hs * 0.5;
+    }
+    if (T.solo) return null; // el título queda donde estaba
+    // título de la sección («ORGANIZA», «ACOMPAÑA»…)
+    let head = hs * 0.55;
+    if (T.titulo) {
+      g.font = mono(500, hs * 0.4);
+      g.fillStyle = 'rgba(244,241,234,0.82)';
+      g.textAlign = 'center';
+      g.fillText(spaced(String(T.titulo).toUpperCase(), 0.22), px0 + pw / 2, py0 + hs * 1.95);
+      if ('letterSpacing' in g) g.letterSpacing = '0em';
+      g.textAlign = 'left';
+      head = hs * 2.0;
+    }
+    const padX = pw * 0.07, top = py0 + hs + head, bottom = py0 + ph - Math.max(foot, hs * 0.5) - hs * 0.2;
+    return { x: px0 + padX, y: top, w: pw - padX * 2, h: Math.max(hs, bottom - top) };
   }
 
   _tint(buf, color) {
@@ -222,9 +308,10 @@ export class LogoStage {
   }
 
   /** Muestra una página de logos; si había otra, transición glitch. */
-  show(page, { duration = 0.75, intensity = 1, area = null } = {}) {
+  show(page, { duration = 0.75, intensity = 1, area = null, tarjeta = null } = {}) {
     this.page = page;
     this.area = area;
+    this.tarjeta = tarjeta;
     const next = this._render(page);
     const prev = this.cur;
     this.cur = next;

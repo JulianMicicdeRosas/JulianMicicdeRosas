@@ -1,6 +1,6 @@
-# UMBRAL
+# FLAT · proyección en vivo
 
-Programa de proyección en vivo para **UMBRAL**, del festival FLAT (basado en *Poesía
+Programa de proyección en vivo del festival **FLAT** (antes se llamaba «UMBRAL»; el título del loop ahora dice **FLAT**) (basado en *Poesía
 Tipográfica*). Salida por defecto: **8400 × 690 en tres paredes** (oeste 3175 · norte 1775 · este 3450).
 
 Instalación interactiva para proyección mural. Una persona lee poemas frente a un micrófono; cada letra pronunciada
@@ -194,7 +194,7 @@ Configuración guardada y paso a paso en **[`docs/OBS-RESOLUME-CHARLAS.md`](docs
 Resolume (composición 8400 × 690, Spout, slices de las tres paredes). La regla: 8400 × 690 en todos los eslabones, sin
 escalar en el medio. Dentro de OBS el show se dibuja píxel a píxel y nunca baja su calidad (antes, con los 30 cuadros
 de la fuente de OBS, la calidad adaptativa bajaba la resolución interna hasta el 60 %). En la dirección:
-`presentacion=charlas|umbral` fija la presentación, `obs=1` el modo OBS y `atlas=2048` vuelve a las letras de antes
+`presentacion=flat|charlas|vertice` fija la presentación (`umbral`, de las direcciones viejas, vale como `flat`), `obs=1` el modo OBS y `atlas=2048` vuelve a las letras de antes
 si la placa tiene poca memoria.
 
 ### Versión 1920 × 690
@@ -330,7 +330,7 @@ Los formatos 3–6 son las variantes de prompt directo más usadas, para compara
 
 El prompt de la grilla es corto y limpio: sólo pide lo que el programa usa (figura, la forma, física, palabras clave
 y duración). El texto de «Cómo elegir la imagen» es el editable del panel; la curaduría se agrega si existe.
-El muro tiene 34 filas, el borde de la forma va en el acento de la marca (#ff9898) y mientras hay una ilustración
+El muro tiene 34 filas, el borde de la forma va en el acento de la marca y mientras hay una ilustración
 casi no caen letras sueltas.
 
 ## Si la grilla de texto falla
@@ -351,7 +351,7 @@ En panel C → **Cronograma del día** aparece la propuesta de placas:
 - **Charlas y talleres**: una placa por actividad, con sus disertantes («Gabriela Bazán y Iván Vidal»), en orden de
   horario. Lo que es en otra sala (Espacio de taller, teatros) viene sin tildar.
 - Al lado de cada nombre, la tecla que le tocaría (1 … 9 y después letras); destildar uno corre las teclas.
-- **Usar estas placas** reemplaza la lista de Artistas, pone la presentación que corresponde (UMBRAL o Ciclo de charlas
+- **Usar estas placas** reemplaza la lista de Artistas, pone la presentación que corresponde (FLAT o Ciclo de charlas
   y talleres FLAT) y cambia el título del loop. Si había otros nombres cargados, pide un segundo clic. Después se puede
   corregir todo a mano en Artistas.
 - **Día**: para preparar otro día; **Hoy** vuelve a hoy. Abajo se listan las otras actividades de ese día.
@@ -488,7 +488,7 @@ con la dirección de esa página.
 
 ## Operación de la noche
 
-**Título del loop en sólido:** «UMBRAL» o «Ciclo de charlas y talleres FLAT» se escribe en sólido con la tipografía
+**Título del loop en sólido:** «FLAT» o «Ciclo de charlas y talleres FLAT» se escribe en sólido con la tipografía
 de FLAT (la de marca cargada en el panel C o, si no hay, Geist Mono Bold, la de títulos del manual), en hueso como los
 logos, en la pared de frente. Entra con glitch y queda fijo. Al pasar a otra cosa (el paso siguiente del loop, T, la
 tecla de un artista, 0, Z, L) **se desarma en letras**: el sólido se borra de izquierda a derecha y en cada parte
@@ -512,7 +512,7 @@ con palabras. En el loop, el título y el cierre la cámara queda quieta, de fre
 
 | Tecla | Acción |
 | --- | --- |
-| `→` / `←` | loop: alterna el logo de FLAT y el título «UMBRAL» (que queda fijo) |
+| `→` / `←` | loop: alterna el logo de FLAT y el título «FLAT» (que queda fijo) |
 | `T` | empieza a grabar en modo palabras (desde el título o cuando sea), hasta que se elige un artista |
 | tecla del artista | su placa (la tecla elegida en panel C → Artistas; por defecto 1 … 9): deja de grabar; arranca cuando habla o con `S` |
 | `0` / `Z` | sólo transcripción (pocas palabras) / cierre con el logo de FLAT |
@@ -577,7 +577,7 @@ Requisitos: Python 3.10+ (python.org, marcar «Add to PATH»), Node.js LTS y Goo
 ### Manual de marca FLAT (integrado)
 
 Tipografías **Geist Mono** (títulos, nombres, muro, figuras) y **Roboto** (texto), empaquetadas en el programa
-(sin internet). Acento por defecto: **rosa `#ff9898`**; el panel C tiene la paleta completa del
+(sin internet). Acento por defecto: **lima `#ccff00`** (el de las placas del festival; el rosa anterior es `#ff9898`); el panel C tiene la paleta completa del
 manual (Ciclo Refracción `#9999ff`, Cinema Liminal `#3333cb`, Talleres y charlas `#cccccc`, Espacio Inmersivo `#9900cc`,
 Blockchain `#30d618`, Hackatón `#0074ff`, Conexión Sonora `#ccff00`, Exposición `#e6005c`, Órbita `#8ecddd`).
 El glitch de los logos separa el color en rosa y lila Refracción.
@@ -602,7 +602,7 @@ todo a `Documentos/Ciclo FLAT/logos/`:
 
 | Carpeta | Orden | Tiempo por página (por defecto) |
 | --- | --- | --- |
-| `flat` | abre el loop: logo al centro, rodeado por el muro de palabras | 10 s · al arrancar, si está vacía, se copia `FLAT-Logo*.png` de Descargas (o se baja de la web) |
+| `flat` | abre el loop: logo al centro, sobre el fondo de figuras de puntos (o el muro de palabras, según el fondo elegido) | 10 s · al arrancar, si está vacía, se copia `FLAT-Logo*.png` de Descargas (o se baja de la web) |
 | `organizadores` | 1º | 8 s |
 | `socio-cultural` (también vale «socio cultural») | 2º | 16 s |
 | `patrocinadores` | 3º | 8 s |
@@ -610,10 +610,40 @@ todo a `Documentos/Ciclo FLAT/logos/`:
 | `embajadas` | 5º | 8 s |
 | `media-partner` | 6º | 6 s (vacía = se salta) |
 
-El título («UMBRAL» o «Ciclo de charlas y talleres FLAT», según la **Presentación** elegida en panel C → Loop) se escribe en letras justo después del logo de FLAT (en uno a cuatro
+El título («FLAT», «Ciclo de charlas y talleres FLAT» o «Vértice - Laboratorio de Blockchain», según la **Presentación** elegida en panel C → Loop) se escribe en letras justo después del logo de FLAT (en uno a cuatro
 renglones, según la proporción de la pantalla); el loop vuelve a empezar hasta que se aprieta la tecla de un artista. Cada carpeta se muestra en grilla
 adaptativa (o «de a uno»); entre logo y logo hay una transición de **glitch** (cortes, separación rojo/cian, bloques).
 Se muestran en orden alfabético: para forzar un orden, numerar los archivos (`01-flat.png`, `02-…`).
+
+#### Estética del loop (placas del festival + fondo de flatfestival.org)
+
+El loop se ve como las placas de FLAT 2026: negro, **grilla fina**, **bloques lima** (`#ccff00`) que saltan de lugar,
+etiqueta **«F L A T · Festival Latinoamericano de Arte & Tecnología»** arriba a la izquierda, etiqueta de lugar abajo
+(«MMAMM») y cada grupo de logos dentro de una **tarjeta** con marco punteado y su título:
+
+| Carpeta | Título de la tarjeta |
+| --- | --- |
+| `organizadores` | ORGANIZA |
+| `socio-cultural`, `patrocinadores` | ESTO SOLO ES POSIBLE GRACIAS A |
+| `acompanan`, `apoyan` | ACOMPAÑA |
+| `embajadas` | EMBAJADAS Y CONSULADOS |
+| `media-partner` | MEDIA PARTNER |
+
+De fondo van las **figuras de puntos de flatfestival.org** (botella de Klein, teseracto, nudos… con sus anillos): se
+arman, quedan girando, se dispersan y pasan a la siguiente, en un ciclo de 2 minutos. En tres paredes hay una figura
+por pared, cada una con su propia perspectiva. La figura depende de la hora, no del azar: la sala y quien mira por
+internet ven la misma. Detrás de las tarjetas la figura queda atenuada, para que los logos se lean.
+
+Se regula en **panel C → Loop → Estética del loop**:
+
+- **Fondo**: figuras de puntos · figuras + telón de palabras · telón de palabras (como antes).
+- **Tamaño de las figuras**, **Tarjeta**, **Grilla**, **Bloques** y el texto de la **etiqueta de abajo**.
+- En cada paso de logos, un campo para **otro título de tarjeta** (vacío: el de la tabla · un guion `-`: sin título).
+- El color de bloques y etiquetas es el **acento** de la marca (panel C → Marca FLAT).
+
+Para volver al loop anterior: fondo «Telón de palabras», destildar tarjeta, grilla y bloques, y acento rosa `#ff9898`.
+El brillo de las figuras sigue al control «Fondo» de **Brillo**. Todo esto es sólo del loop y del título: durante la
+lectura la pared no cambia.
 
 ### Estilos de imagen y muro de palabras
 

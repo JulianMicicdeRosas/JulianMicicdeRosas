@@ -33,10 +33,26 @@ export function resolveAnim(a, i) {
 }
 
 // título del evento: el loop lo escribe en letras después del logo de FLAT y queda fijo hasta T
-export const TITULO = 'UMBRAL';
+export const TITULO = 'FLAT';
 // presentación: qué título escribe el loop (y lleva la ventana y el panel C); se elige en el panel C
-export const PRESENTACIONES = { umbral: 'UMBRAL', charlas: 'Ciclo de charlas y talleres FLAT', vertice: 'Vértice - Laboratorio de Blockchain' };
-export const presentationTitle = (s) => PRESENTACIONES[s?.presentacion] || TITULO;
+export const PRESENTACIONES = { flat: 'FLAT', charlas: 'Ciclo de charlas y talleres FLAT', vertice: 'Vértice - Laboratorio de Blockchain' };
+/** Clave de presentación válida. «umbral» (el nombre anterior del show) ahora es «flat». */
+export const presentationKey = (p) => (p === 'umbral' ? 'flat' : PRESENTACIONES[p] ? p : '');
+export const presentationTitle = (s) => PRESENTACIONES[presentationKey(s?.presentacion)] || TITULO;
+
+// título de cada grupo de logos en su tarjeta (como en las placas del festival); el paso puede traer otro en «titulo»
+const TITULOS_GRUPO = {
+  organizadores: 'Organiza',
+  'socio-cultural': 'Esto solo es posible gracias a',
+  patrocinadores: 'Esto solo es posible gracias a',
+  acompanan: 'Acompaña',
+  apoyan: 'Acompaña',
+  embajadas: 'Embajadas y consulados',
+  'media-partner': 'Media partner',
+};
+
+/** Título que le toca a una carpeta de logos («logos/organizadores» → «Organiza»); '' si no tiene uno propio. */
+export const tituloDeGrupo = (carpeta) => TITULOS_GRUPO[String(carpeta || '').replace(/\/+$/, '').split('/').pop()] || '';
 
 const clampN = (v, a, b, d) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
 
@@ -62,7 +78,7 @@ export const DEFAULT_SETTINGS = {
   curaduria: '', // texto curatorial en lenguaje normal (guía principal del director de arte)
   imagenes: 'grilla', // 'grilla' = el LLM devuelve la figura como texto · 'llm' = trazado SVG · 'biblioteca' = curadas
   polaridad: 'alternar', // grilla: positivo | negativo | alternar | llm
-  presentacion: 'umbral', // umbral | charlas | vertice
+  presentacion: 'flat', // flat | charlas | vertice
   formato: '8400x690/3175,1775,3450', // salida: 'ANCHOxALTO' (cuadro centrado), con '/A,B,C' paredes; o 'pantalla'
   inicio_por_voz: true, // placa del artista: arranca sola cuando la persona habla
   umbral_voz: 0.35,
@@ -79,12 +95,16 @@ export const DEFAULT_SETTINGS = {
   ascii_filas: 40, // resolución de la grilla ASCII
   // marca FLAT (completar con el manual de marca)
   // Manual de marca FLAT: acento ROSA #ff9898, gris #cccccc; Geist Mono + Roboto
-  marca: { base: '#FFFFFF', secundario: '#CCCCCC', acento: '#FF9898', fuente: '', fuente_nombre: '', mayusculas: true, global: true },
+  marca: { base: '#FFFFFF', secundario: '#CCCCCC', acento: '#CCFF00', fuente: '', fuente_nombre: '', mayusculas: true, global: true },
   // modo T: muro de palabras
   muro: { tipo: 'grilla', filas: 34, mayusculas: true }, // cada cuánto una imagen: verso | estrofa | contemplativa | personalizada
   // tecla 0: cuántas palabras a la vez, líneas que las unen, segundos en pantalla y variación de tamaños
   // `aparecen`: de cada 100 palabras dichas, cuántas llegan a la pared (100 = todas; las de enlace salen primero)
   cero: { palabras: 12, lineas: 'figura', vida: 13, tamanos: 'media', aparecen: 100 },
+  // estética del loop, como las placas del festival: fondo 'orbital' (la nube de puntos de flatfestival.org) ·
+  // 'telon' (el muro de palabras de antes) · 'ambos'; tarjetas de logos con etiqueta FLAT, marco y título; grilla
+  // tenue; bloques de píxeles en el color de acento; etiqueta de lugar; tamaño de la figura orbital
+  loop_estilo: { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1 },
   // brillo (1 = normal): telón y letras que caen · palabras, nombres y títulos · logos, título sólido y dibujos
   brillo: { fondo: 1, palabras: 1, cosas: 1 },
   // franjas negras: tramos del ancho (px del formato) donde no se escribe nada y la salida queda en negro
@@ -182,6 +202,25 @@ export class Show {
   _hideCorner() {
     this.corner.classList.remove('on');
     this.field.reservedFrac = [];
+  }
+
+  /** Estética del loop (panel C → Loop): fondo orbital, tarjetas de logos, grilla, bloques y etiqueta de lugar. */
+  get estilo() {
+    return { ...DEFAULT_SETTINGS.loop_estilo, ...(this.settings.loop_estilo || {}) };
+  }
+
+  /** ¿El loop lleva el telón de palabras? (con el fondo orbital solo, no). */
+  get telonLoop() {
+    return this.estilo.fondo !== 'orbital';
+  }
+
+  /** Tarjeta de un grupo de logos: título de la sección y etiqueta de lugar, con el color de acento. */
+  _tarjeta(step) {
+    const e = this.estilo;
+    if (!e.tarjeta) return null;
+    const puesto = String(step?.titulo || '').trim();
+    const titulo = puesto === '-' ? '' : puesto || tituloDeGrupo(step?.carpeta);
+    return { titulo, etiqueta: e.etiqueta, acento: this.settings.marca?.acento || '#ccff00' };
   }
 
   /** Paleta de base: la de la marca si está aplicada a todo. */
@@ -317,6 +356,7 @@ export class Show {
     f.setPhysics({ modo: 'lluvia_text_rain', intensidad: 0.3, velocidad: 0.35, turbulencia: 0.15, densidad: 0.4 });
     this.state = 'loop';
     this.loopIndex = fromIndex;
+    if (!this.telonLoop) f.setSceneDensity(0); // con el fondo orbital, sin lluvia de letras
     this.notify('LOOP');
     this._nextLoop();
   }
@@ -383,20 +423,20 @@ export class Show {
     this._hideImage(step.tipo === 'logos'); // entre grupos de logos: glitch de logo a logo, sin pasar por negro
     f.clearTitle();
     if (step.tipo === 'logos') {
-      f.setBackdrop(!!step.fondo); // fondo: el muro de palabras rodea al logo
+      f.setBackdrop(this.telonLoop && !!step.fondo); // fondo: el muro de palabras rodea al logo
       f.setBackdropHoles([]);
       const total = await this._playLogos(step, token);
       if (total === null && step.si_vacia === 'texto' && token === this.loopToken) {
         this.stage.hide();
         f.releaseFigure(true);
-        f.setBackdrop(true);
+        f.setBackdrop(this.telonLoop);
         f.showTitle(step.alt || 'FLAT', { maxSize: 0.2 });
         return;
       }
       return total === null ? -1 : total; // -1: carpeta vacía → saltar
     }
     this.stage.hide();
-    f.setBackdrop(true);
+    f.setBackdrop(this.telonLoop);
     f.setBackdropHoles([]);
     let kind = step.tipo === 'imagen' ? 'imagen' : 'texto';
     let content = String(step.contenido || '');
@@ -496,7 +536,7 @@ export class Show {
       this.stage.show(page, { area });
       return;
     }
-    this.stage.show(page); // glitch entre el logo anterior y éste
+    this.stage.show(page, { tarjeta: this._tarjeta(step) }); // glitch entre el logo anterior y éste
   }
 
   /** Imagen en la pared de frente. `pleno`: ocupa todo el alto y el ancho de la pared (la portada del título). */
@@ -522,7 +562,9 @@ export class Show {
       const cv = solidTitle(txt, { aspect: (f.focus.w * area.w) / (f.H * area.h), upper: this.settings.marca?.mayusculas !== false });
       this.solidText = txt;
       this.solidAspect = cv.width / cv.height;
-      this.titleStage.show([cv], { area, duration: 0.9, intensity: 1.2 });
+      const e = this.estilo;
+      const tarjeta = e.tarjeta ? { solo: true, etiqueta: e.etiqueta, acento: this.settings.marca?.acento || '#ccff00' } : null;
+      this.titleStage.show([cv], { area, duration: 0.9, intensity: 1.2, tarjeta });
     }
     // el telón no pasa por debajo del título: un hueco negro a su medida (con aire)
     const a = this.solidAspect || 4;
@@ -636,10 +678,10 @@ export class Show {
     f.clearScene();
     f.resetCorpus(this._loopCorpus());
     f.cursorEnabled = false;
-    f.setSceneDensity(0.06);
+    f.setSceneDensity(this.telonLoop ? 0.06 : 0);
     f.setPalette(this.basePalette());
     f.setPhysics({ modo: 'lluvia_text_rain', intensidad: 0.3, velocidad: 0.35, turbulencia: 0.15, densidad: 0.4 });
-    f.setBackdrop(true);
+    f.setBackdrop(this.telonLoop);
     if (txt?.imagen) this._showImage(txt.imagen, true);
     else if (solid) this._showSolidTitle(name);
     else f.showTitle(name);

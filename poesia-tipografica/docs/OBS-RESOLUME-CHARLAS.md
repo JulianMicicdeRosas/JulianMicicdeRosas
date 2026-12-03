@@ -100,7 +100,7 @@ No abras además el show en un Chrome aparte: serían dos shows independientes y
   Arranca con el panel C a la vista. Las teclas del show y los botones Grabar / Detener se mandan a la salida (la
   fuente de OBS), que es la que los ejecuta y los graba; los ajustes del panel se aplican en la pared al instante.
   La ventana de control repite las teclas para acompañar, pero **la pared es la que manda**: si se abre con el show
-  empezado, su vista previa puede no coincidir. Para Umbral, `presentacion=umbral`.
+  empezado, su vista previa puede no coincidir. Para el título «FLAT», `presentacion=flat` (`presentacion=umbral`, de antes, da lo mismo: el show ya no se llama Umbral).
 - **Franjas negras** (panel C → «Franjas negras (sin palabras)»): tramos del ancho que quedan en negro y donde no
   se escribe nada (una puerta, una columna, un proyector que no se usa). Se marcan arrastrando sobre la barra o
   escribiendo los px («3175-4950, 8000-8400»); clic en una franja para sacarla. Las palabras, el verso, el título y

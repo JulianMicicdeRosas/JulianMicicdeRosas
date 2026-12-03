@@ -80,8 +80,11 @@ Para que Umbral salga como show en 8400 × 690, armar una escena nueva con una *
 2. En OBS: fuente → Navegador, 8400 × 690, con esta dirección:
 
    ```
-   http://127.0.0.1:5173/?formato=8400x690/3175,1775,3450&presentacion=umbral&obs=1
+   http://127.0.0.1:5173/?formato=8400x690/3175,1775,3450&presentacion=flat&obs=1
    ```
+
+   El título del loop ahora dice **FLAT** (el show ya no se llama Umbral). Si la fuente quedó con
+   `presentacion=umbral`, sale igual «FLAT»: no hace falta tocarla.
 
 3. Operar con clic derecho en la fuente → **Interactuar**. No abrir además el show en un Chrome aparte.
 

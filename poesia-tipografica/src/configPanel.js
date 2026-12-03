@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { formatFromUrl, formatLabel, formatWidth, parseFranjas, physicalWalls } from './frame.js';
-import { artistKey, resolveAnim, RESERVED_KEYS, PRESENTACIONES, presentationTitle } from './show.js';
+import { artistKey, resolveAnim, RESERVED_KEYS, PRESENTACIONES, presentationTitle, presentationKey, tituloDeGrupo } from './show.js';
 
 const SHORTCUTS = [
   ['C', 'abrir / cerrar este panel'],
@@ -60,7 +60,7 @@ export class ConfigPanel {
     const el = document.createElement('div');
     el.id = 'config';
     el.innerHTML = `
-      <header><h1><span data-pres-title>UMBRAL</span> · operación</h1><span class="saved" data-saved></span><button data-act="close">Cerrar (C)</button></header>
+      <header><h1><span data-pres-title>FLAT</span> · operación</h1><span class="saved" data-saved></span><button data-act="close">Cerrar (C)</button></header>
       <section>
         <h2>Atajos</h2>
         <dl class="keys">${SHORTCUTS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
@@ -129,7 +129,7 @@ export class ConfigPanel {
             .map(([c, n]) => `<button data-act="swatch" data-color="${c}" title="${n} ${c}" style="background:${c}"></button>`).join('')}
         </div>
         <p class="hint">Manual de marca FLAT: Geist Mono (títulos, nombres, muro, figuras) y Roboto (texto). Acento por
-        defecto: rosa (#ff9898); el gris de «Talleres y charlas» es #cccccc. Clic en un color = acento.</p>
+        defecto: lima (#ccff00), el de las placas del festival; el rosa es #ff9898. Clic en un color = acento.</p>
         <h2>Cadencia: cada cuánto una imagen nueva</h2>
         <div class="row">
           <select data-cad="preset">
@@ -302,6 +302,25 @@ export class ConfigPanel {
         </div>
         <div data-loop></div>
         <button data-act="add-step">+ Agregar paso</button>
+        <h2>Estética del loop</h2>
+        <div class="row">
+          <span>Fondo:</span>
+          <select data-lest="fondo">
+            <option value="orbital">Figuras de puntos, como en flatfestival.org</option>
+            <option value="ambos">Figuras de puntos + telón de palabras</option>
+            <option value="telon">Telón de palabras (como antes)</option>
+          </select>
+        </div>
+        <div class="slider"><span>Tamaño de las figuras</span><input type="range" min="0.4" max="2" step="0.05" data-lest="tamano"><output></output></div>
+        <div class="row"><label><input type="checkbox" data-lest="tarjeta"> Tarjeta en los logos y el título (etiqueta FLAT, marco punteado, «ORGANIZA», «ACOMPAÑA»…)</label></div>
+        <div class="row"><label><input type="checkbox" data-lest="grilla"> Grilla fina de fondo</label></div>
+        <div class="row"><label><input type="checkbox" data-lest="bloques"> Bloques de color que saltan</label></div>
+        <div class="row">
+          <span>Etiqueta de abajo:</span>
+          <input data-lest="etiqueta" maxlength="24" placeholder="MMAMM">
+        </div>
+        <p class="hint">El color de los bloques y las etiquetas es el «acento» de la marca (arriba, en «Marca FLAT»). Para volver al loop
+        anterior: fondo «Telón de palabras» y destildar tarjeta, grilla y bloques.</p>
       </section>
       <section>
         <h2>Formato de salida</h2>
@@ -473,7 +492,7 @@ export class ConfigPanel {
         return `<div class="item step" data-i="${i}">
           <span class="num">${i + 1}</span>
           ${this._tipoSelect(st)}
-          <input data-field="contenido" value="${isData ? '(archivo subido)' : esc(st.contenido)}" ${isData ? 'readonly' : ''} placeholder="${st.tipo === 'imagen' ? 'loop/logo.png' : 'UMBRAL'}">
+          <input data-field="contenido" value="${isData ? '(archivo subido)' : esc(st.contenido)}" ${isData ? 'readonly' : ''} placeholder="${st.tipo === 'imagen' ? 'loop/logo.png' : 'FLAT'}">
           ${st.tipo === 'imagen' ? '<button data-act="upload">Subir…</button>' : ''}
           <select data-field="render">
             ${st.tipo === 'imagen' ? '' : `<option value="solido"${st.render === 'solido' ? ' selected' : ''}>sólido (tipografía FLAT)</option>`}
@@ -499,7 +518,7 @@ export class ConfigPanel {
     this._renderPresets(s, forma);
     this.$('[data-voz]').checked = s.inicio_por_voz !== false;
     this.$('[data-umbral-voz]').value = s.umbral_voz ?? 0.35;
-    this.$('[data-presentacion]').value = PRESENTACIONES[s.presentacion] ? s.presentacion : 'umbral';
+    this.$('[data-presentacion]').value = presentationKey(s.presentacion) || 'flat';
     this.$('[data-pres-title]').textContent = presentationTitle(s);
     this.$('[data-umbral-val]').textContent = Number(s.umbral_voz ?? 0.35).toFixed(2);
     const fmt = s.formato || '1822x737';
@@ -548,6 +567,13 @@ export class ConfigPanel {
       if (document.activeElement !== el) el.value = v;
       if (el.type === 'range') el.nextElementSibling.textContent = el.dataset.brillo ? (+v).toFixed(2) : String(v);
     }
+    const lest = { fondo: 'orbital', tarjeta: true, grilla: true, bloques: true, etiqueta: 'MMAMM', tamano: 1, ...(s.loop_estilo || {}) };
+    for (const el of this.el.querySelectorAll('[data-lest]')) {
+      const v = lest[el.dataset.lest];
+      if (el.type === 'checkbox') el.checked = v !== false;
+      else if (document.activeElement !== el) el.value = v;
+      if (el.type === 'range') el.nextElementSibling.textContent = (+v).toFixed(2);
+    }
     for (const el of this.el.querySelectorAll('[data-opt]')) {
       const k = el.dataset.opt;
       if (el.type === 'checkbox') el.checked = s[k] !== false;
@@ -585,6 +611,7 @@ export class ConfigPanel {
       <input data-field="duracion" type="number" min="2" max="600" value="${+st.duracion || 8}" title="segundos por página"><span class="unit">s/pág</span>
       <input data-field="por_pagina" type="number" min="1" max="40" value="${+st.por_pagina || 8}" title="logos por página"><span class="unit">por pág.</span>
       <label class="unit"><input type="checkbox" data-field="monocromo"${st.monocromo !== false ? ' checked' : ''}> monocromo</label>
+      <input data-field="titulo" value="${esc(st.titulo || '')}" placeholder="${esc(tituloDeGrupo(st.carpeta) || 'título de la tarjeta')}" title="título de la tarjeta (vacío: el de la carpeta · un guion «-»: sin título)">
       <button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">✕</button>
       <div class="thumbs">${thumbs}</div>
     </div>`;
@@ -824,9 +851,9 @@ export class ConfigPanel {
     const err = c.error ? `No pude leer el cronograma: ${c.error}` : '';
     info.textContent = err || `${c.dia} · ${c.fuente || ''} · leído a las ${c.actualizado || ''}${c.aviso ? ` · ${c.aviso}` : ''}`;
     info.classList.toggle('warn', !!err);
-    const pres = this.getSettings().presentacion || 'umbral';
+    const pres = this.getSettings().presentacion || 'flat';
     const grupos = [
-      ['umbral', `Ciclo Umbral — ${PRESENTACIONES.umbral}`],
+      ['umbral', `Ciclo Umbral (lecturas) — ${PRESENTACIONES.flat}`],
       ['charlas', `Charlas y talleres — ${PRESENTACIONES.charlas}`],
     ].sort((a, b) => (b[0] === pres) - (a[0] === pres));
     let html = grupos
@@ -841,7 +868,7 @@ export class ConfigPanel {
             <input type="checkbox" data-crono-i="${i}"${x.usar ? ' checked' : ''}>
             <b class="k">${esc((keys[i] || '·').toUpperCase())}</b>
             <span class="n">${esc(x.nombre)}</span><span class="d">${esc(x.detalle)}</span></label>`).join('')}
-          <button data-act="crono-usar" data-g="${g}"${n ? '' : ' disabled'}>${conf ? `¿Seguro? Reemplaza los artistas cargados — apretá de nuevo` : `Usar estas ${n} placas (presentación ${esc(PRESENTACIONES[g])})`}</button>
+          <button data-act="crono-usar" data-g="${g}"${n ? '' : ' disabled'}>${conf ? `¿Seguro? Reemplaza los artistas cargados — apretá de nuevo` : `Usar estas ${n} placas (presentación ${esc(PRESENTACIONES[presentationKey(g)])})`}</button>
         </div>`;
       })
       .join('');
@@ -865,11 +892,11 @@ export class ConfigPanel {
       return;
     }
     this._cronoConfirm = '';
-    const titulos = Object.values(PRESENTACIONES).map((x) => x.toLowerCase());
-    const nuevo = PRESENTACIONES[g];
+    const titulos = [...Object.values(PRESENTACIONES), 'UMBRAL'].map((x) => x.toLowerCase());
+    const nuevo = PRESENTACIONES[presentationKey(g)];
     this._commit((s) => {
       s.artists = picked;
-      s.presentacion = g;
+      s.presentacion = presentationKey(g);
       const loop = s.loop || [];
       const i = loop.findIndex((st) => st && st.tipo === 'texto' && titulos.includes(String(st.contenido || '').trim().toLowerCase()));
       if (i >= 0) loop[i] = { ...loop[i], contenido: nuevo, letras: nuevo.toUpperCase() };
@@ -1272,6 +1299,13 @@ export class ConfigPanel {
       this._commit((s) => (s[grp] = { ...(s[grp] || {}), [k]: t.type === 'range' ? +t.value : t.value }), false);
       return;
     }
+    if (t.dataset.lest) {
+      const k = t.dataset.lest;
+      if (ev.type === 'input' && (t.tagName === 'SELECT' || t.type === 'checkbox')) return;
+      if (t.type === 'range') t.nextElementSibling.textContent = (+t.value).toFixed(2);
+      this._commit((s) => (s.loop_estilo = { ...(s.loop_estilo || {}), [k]: t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value }), false);
+      return;
+    }
     if (t.dataset.muro) {
       const k = t.dataset.muro;
       if (t.type === 'range') t.nextElementSibling.textContent = t.value;
@@ -1346,8 +1380,8 @@ export class ConfigPanel {
     if (t.matches('[data-presentacion]')) {
       if (ev.type !== 'change') return;
       // cambia el título del loop: el paso de texto que tenía una presentación (o el primero de texto)
-      const titulos = Object.values(PRESENTACIONES).map((x) => x.toLowerCase());
-      const nuevo = PRESENTACIONES[t.value] || PRESENTACIONES.umbral;
+      const titulos = [...Object.values(PRESENTACIONES), 'UMBRAL'].map((x) => x.toLowerCase());
+      const nuevo = PRESENTACIONES[t.value] || PRESENTACIONES.flat;
       this._commit((s) => {
         s.presentacion = t.value;
         const loop = s.loop || [];

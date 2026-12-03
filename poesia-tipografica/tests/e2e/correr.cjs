@@ -191,7 +191,36 @@ const must = (cond, msg) => {
     await until(() => window.poesia.show.titleStage.visible, 20, 'el título sólido apareció');
     await sleep(1500);
     await shot('01-titulo');
-    return P(() => `«${window.poesia.show.solidText}»`);
+    const t = await P(() => ({ solido: window.poesia.show.solidText, ventana: document.title, panel: document.querySelector('[data-pres-title]').textContent }));
+    must(t.solido === 'FLAT', `el título del loop dice «${t.solido}» y tiene que decir «FLAT»`);
+    must(t.ventana.startsWith('FLAT') && t.panel === 'FLAT', `la ventana («${t.ventana}») o el panel («${t.panel}») no dicen FLAT`);
+    return `«${t.solido}»`;
+  });
+
+  await check('loop con la estética del festival (figuras de puntos, grilla, bloques y tarjeta)', async () => {
+    await P(() => {
+      const s = window.poesia.show;
+      s.goLoop(s._loopSteps().findIndex((x) => x.carpeta === 'logos/organizadores') - 1);
+    });
+    await until(() => window.poesia.show.stage.visible && window.poesia.show.stage.tarjeta, 20, 'la tarjeta de organizadores apareció');
+    await sleep(2500);
+    const r = await P(() => {
+      const { show, orbital, deco, field } = window.poesia;
+      const b = show.stage.bounds || {};
+      const W = deco.canvas.width, H = deco.canvas.height, cell = H / 15;
+      const dentro = (k) => (k.x + cell / 2) / W > b.x0 && (k.x + cell / 2) / W < b.x1 && (k.y + cell / 2) / H > b.y0 && (k.y + cell / 2) / H < b.y1;
+      const pisan = deco.blocks.filter(dentro).length;
+      return { titulo: show.stage.tarjeta.titulo, etiqueta: show.stage.tarjeta.etiqueta, acento: show.stage.tarjeta.acento, orbital: orbital.group.visible,
+        nubes: orbital.clouds.filter((c) => c.visible).length, paredes: field.walls.length, deco: deco.on, bloques: deco.blocks.length, pisan, telon: show.telonLoop };
+    });
+    await shot('01b-loop-tarjeta');
+    must(r.titulo === 'Organiza', `la tarjeta de organizadores dice «${r.titulo}»`);
+    must(/^#ccff00$/i.test(r.acento), `el acento no es el lima de las placas (${r.acento})`);
+    must(r.orbital && r.nubes === r.paredes, `el fondo de figuras no está (visible: ${r.orbital}, ${r.nubes} figuras para ${r.paredes} paredes)`);
+    must(r.deco && r.bloques > 0, 'no hay grilla ni bloques');
+    must(r.pisan === 0, `${r.pisan} bloques pisan la tarjeta de logos`);
+    must(!r.telon, 'con el fondo de figuras el loop no lleva telón de palabras');
+    return `tarjeta «${r.titulo}» · etiqueta «${r.etiqueta}» · ${r.nubes} figura(s) · ${r.bloques} bloques, ninguno sobre la tarjeta`;
   });
 
   await check('los avisos al operador se ven (tecla sin artista)', async () => {

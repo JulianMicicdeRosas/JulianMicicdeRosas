@@ -21,11 +21,13 @@ import { TypeField } from './typeField.js';
 import { createPostFX } from './postfx.js';
 import { BackendSocket } from './socket.js';
 import { RelaySocket, staticLogos } from './relay.js';
+import { FondoOrbital } from './orbital.js';
+import { LoopDeco } from './deco.js';
 import { DebugPanel } from './debugPanel.js';
 import { localArtDirection, normalizeDirection } from './localDirector.js';
 import { sampleFigure } from './svgSampler.js';
 import { SHAPES } from './shapeLibrary.js';
-import { Show, DEFAULT_SETTINGS, TITULO, PRESENTACIONES, presentationTitle } from './show.js';
+import { Show, DEFAULT_SETTINGS, TITULO, PRESENTACIONES, presentationTitle, presentationKey } from './show.js';
 import { ConfigPanel } from './configPanel.js';
 import { PointCloud } from './pointCloud.js';
 import { Overlay } from './overlay.js';
@@ -108,6 +110,9 @@ async function boot() {
   // nube de puntos estilo TouchDesigner: acompaña a cada figura
   const cloud = new PointCloud({ count: CONFIG.points, W: field.W, H: field.H });
   scene.add(cloud.points);
+  // loop: el fondo de flatfestival.org (nube orbital) y, encima, la grilla y los bloques de las placas del festival
+  const orbital = new FondoOrbital(scene);
+  const deco = new LoopDeco();
   field.onFigure = (fig, map) => {
     if (settings.pointcloud !== false && CONFIG.points > 0) cloud.setFigure(fig, map, field.depth);
   };
@@ -384,19 +389,23 @@ async function boot() {
   } catch {
     /* sin localStorage: se usan los valores por defecto */
   }
-  settings = urlPresentation(settings);
+  // la copia local también se pone al día (si el backend tarda o no está, igual vale lo nuevo: p. ej. el título FLAT)
+  settings = urlPresentation(migrate(settings));
   let saveTimer = 0;
+  let savePending = false; // hay un cambio del panel esperando para guardarse en el servidor
   let brandFontLoaded = '';
   function applyLiveSettings() {
     setFormat(settings.formato || DEFAULT_FORMAT);
     setFranjas(settings.franjas); // franjas negras: ahí no se escribe y la salida queda en negro
-    document.title = presentationTitle(settings); // la presentación elegida (UMBRAL o Charlas y talleres)
+    document.title = presentationTitle(settings); // la presentación elegida (FLAT, Charlas y talleres…)
     const wl = wallLayout(); // paredes: la de frente y las esquinas
     field.setWalls(wl.walls, wl.front, blockedZones());
     field.wallMode = (settings.muro?.tipo || 'grilla') === 'grilla';
     field.brandAll = settings.marca?.global === true;
     field.brandUpper = field.brandAll && settings.marca?.mayusculas !== false;
     field.wallRows = settings.muro?.filas || 34;
+    // el glitch de los logos y del título separa el color en el acento de la marca y el lila
+    show.stage.colors = show.titleStage.colors = [settings.marca?.acento || '#ccff00', '#9999ff'];
     // brillo del fondo, de las palabras y de lo demás (logos, título sólido, dibujos)
     const br = { fondo: 1, palabras: 1, cosas: 1, ...(settings.brillo || {}) };
     field.gainFondo = +br.fondo;
@@ -418,12 +427,12 @@ async function boot() {
   }
 
   // loop de versiones anteriores (FLAT + sponsors + título) → nuevo loop de grupos de logos
-  // ?presentacion=charlas (o umbral) en la dirección, como en la fuente de OBS: fija la presentación y el título del
+  // ?presentacion=charlas (o flat; «umbral», de las direcciones viejas, vale como flat) en la dirección, como en la fuente de OBS: fija la presentación y el título del
   // loop, mande lo que mande el panel C
   function urlPresentation(s) {
-    const p = params.get('presentacion');
-    if (!PRESENTACIONES[p]) return s;
-    const titulos = Object.values(PRESENTACIONES).map((x) => x.toLowerCase());
+    const p = presentationKey(params.get('presentacion'));
+    if (!p) return s;
+    const titulos = [...Object.values(PRESENTACIONES), 'UMBRAL'].map((x) => x.toLowerCase());
     const nuevo = PRESENTACIONES[p];
     const loop = (s.loop || []).map((st) => (st && st.tipo === 'texto' && titulos.includes(String(st.contenido || '').trim().toLowerCase()) ? { ...st, contenido: nuevo, letras: nuevo.toUpperCase() } : st));
     return { ...s, presentacion: p, loop };
@@ -459,7 +468,15 @@ async function boot() {
       const loop = (s.loop || []).map((st) => (st && st.tipo === 'texto' && (viejo(st.contenido) || viejo(st.letras)) ? { ...st, contenido: TITULO, letras: TITULO.toUpperCase() } : st));
       s = { ...s, loop, titulo_v11: true };
     }
-    // v12: el título del loop (UMBRAL / Ciclo de charlas y talleres FLAT) pasa a ser sólido con la tipografía de FLAT
+    // v16: el show ya no se llama UMBRAL: el título es FLAT (una vez; después se respeta lo escrito en el panel)
+    if (!s.titulo_flat_v16) {
+      const viejo = (v) => /^\s*umbral\s*$/i.test(String(v || ''));
+      const loop = (s.loop || []).map((st) => (st && st.tipo === 'texto' && (viejo(st.contenido) || viejo(st.letras)) ? { ...st, contenido: TITULO, letras: TITULO.toUpperCase() } : st));
+      s = { ...s, loop, titulo_flat_v16: true };
+    }
+    // la presentación «umbral» ya no existe: es «flat» (también si llega de ajustes o grabaciones de antes)
+    if (!PRESENTACIONES[s.presentacion]) s = { ...s, presentacion: presentationKey(s.presentacion) || 'flat' };
+    // v12: el título del loop (FLAT / Ciclo de charlas y talleres FLAT) pasa a ser sólido con la tipografía de FLAT
     if (!s.titulo_solido_v12) {
       const pres = Object.values(PRESENTACIONES).map((x) => x.toLowerCase());
       const loop = (s.loop || []).map((st) => (st && st.tipo === 'texto' && st.render === 'letras' && pres.includes(String(st.contenido || '').trim().toLowerCase()) ? { ...st, render: 'solido' } : st));
@@ -467,6 +484,13 @@ async function boot() {
     }
     // v10: tres paredes (oeste 3175 · norte 1775 · este 3450) en 8400 × 690, una sola vez si estaba un formato anterior
     if (!s.formato_v10) s = { ...s, formato: ['1024x768', '1822x737', '', undefined].includes(s.formato) ? '8400x690/3175,1775,3450' : s.formato, formato_v10: true };
+    // v15: estética de las placas del festival: acento lima (Conexión Sonora) si seguía el rosa de fábrica, y el loop
+    // con el fondo orbital, las tarjetas, la grilla y los bloques. Una sola vez; después manda el panel C.
+    if (!s.estetica_v15) {
+      const marca = { ...(s.marca || {}) };
+      if (!marca.acento || String(marca.acento).toUpperCase() === '#FF9898') marca.acento = '#CCFF00';
+      s = { ...s, marca, loop_estilo: { ...DEFAULT_SETTINGS.loop_estilo, ...(s.loop_estilo || {}) }, estetica_v15: true };
+    }
     // v14: grupo nuevo de logos («apoyan») detrás del último grupo de un loop ya guardado, una sola vez
     if (!s.loop_apoyan_v14) {
       const loop = [...(s.loop || [])];
@@ -493,7 +517,11 @@ async function boot() {
       /* lleno (imágenes grandes): queda en el backend */
     }
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => socket.send({ type: 'save_settings', settings }), 400);
+    savePending = true;
+    saveTimer = setTimeout(() => {
+      savePending = false;
+      socket.send({ type: 'save_settings', settings });
+    }, 400);
     checkPool();
   }
 
@@ -730,6 +758,8 @@ async function boot() {
         return;
       }
       if (CONTROL || replayMode || !backendSettingsLoaded || !m.settings) return;
+      // hay un cambio propio sin guardar todavía: este eco es de antes y lo pisaría (el guardado que viene manda lo nuevo)
+      if (savePending) return;
       setSettings({ ...settings, ...m.settings }, { persist: false });
       if (config.isOpen) config.render();
     },
@@ -1079,7 +1109,13 @@ async function boot() {
     // sin nube en nombres, modo palabras y logos mostrados como imagen (que se lean limpios)
     const quiet = show.state === 'artist' || (show.state === 'perform' && show.mode === 'palabras') || show.stage.visible || show.titleStage.visible;
     const styleCloud = !field.figure ? 1 : currentStyle === 'ascii' ? 0.1 : currentStyle === 'marca' ? 0.5 : 1;
-    cloud.update(dt, t, field.rms, { visible: pc && !quiet, intensity: (settings.nube ?? 1) * styleCloud });
+    // estética del loop: fondo orbital, grilla y bloques (panel C → Loop)
+    const le = show.estilo, enLoop = show.state === 'loop' || show.state === 'title';
+    const orbitalOn = enLoop && le.fondo !== 'telon';
+    orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)) });
+    const evitar = [show.stage.visible && show.stage.bounds, show.titleStage.visible && show.titleStage.bounds];
+    deco.update(performance.now(), { on: enLoop, grilla: le.grilla !== false, bloques: le.bloques !== false, acento: settings.marca?.acento || '#ccff00', evitar });
+    cloud.update(dt, t, field.rms, { visible: pc && !quiet && !orbitalOn, intensity: (settings.nube ?? 1) * styleCloud });
     fx.render(t);
     lines.draw(field.time);
     frames++;
@@ -1099,7 +1135,7 @@ async function boot() {
 
   // acceso desde consola para calibración
   window.poesia = {
-    field, show, config, applyDirection, simulateVerse, simulatePoem, advance, CONFIG, emojiFigure, maskToGrid, treat, composeFigure, figureToTone,
+    field, show, config, orbital, deco, applyDirection, simulateVerse, simulatePoem, advance, CONFIG, emojiFigure, maskToGrid, treat, composeFigure, figureToTone,
     setTestSettings: (o) => (settings = { ...settings, ...o }),
     feedAudio: (rms) => onAudio(rms, 150, true), // pruebas: nivel de micrófono simulado
     // pruebas / calibración: forzar un estilo

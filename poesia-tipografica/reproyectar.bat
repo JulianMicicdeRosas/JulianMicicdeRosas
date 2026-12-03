@@ -1,6 +1,6 @@
 @echo off
 REM ─────────────────────────────────────────────────────────────
-REM  UMBRAL — re-proyección de una sesión grabada (Windows)
+REM  FLAT — re-proyección de una sesión grabada (Windows)
 REM  Elige la sesión en la ventana «FLAT - re-proyeccion»: el audio
 REM  sale por la salida de sonido de Windows y el show se repite igual.
 REM ─────────────────────────────────────────────────────────────

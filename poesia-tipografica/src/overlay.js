@@ -47,7 +47,8 @@ export class Overlay {
       const joined = (a, b) => a.para === b.para && a.fig === b.fig && (modo !== 'oracion' || a.sent === b.sent);
       f.sparse.forEach((w, k) => (k && joined(f.sparse[k - 1], w) ? g.lineTo(this.sx(w.x), this.sy(w.y)) : g.moveTo(this.sx(w.x), this.sy(w.y))));
       g.stroke();
-      g.fillStyle = `rgba(255,152,152,${Math.min(1, 0.9 * gain)})`; // un punto de marca en cada nodo
+      const ac = f.uniforms?.uAccent?.value; // un punto del color de acento en cada nodo
+      g.fillStyle = ac ? `rgba(${Math.round(ac.r * 255)},${Math.round(ac.g * 255)},${Math.round(ac.b * 255)},${Math.min(1, 0.9 * gain)})` : `rgba(204,255,0,${Math.min(1, 0.9 * gain)})`;
       for (const w of f.sparse) g.fillRect(this.sx(w.x) - px * 1.5, this.sy(w.y) - px * 1.5, px * 3, px * 3);
     }
   }
