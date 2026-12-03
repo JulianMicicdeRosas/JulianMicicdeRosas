@@ -112,7 +112,9 @@ clave contra OpenAI, graba 2 s del micrófono y dice qué falla. En los paneles 
 Lo más simple: descomprimir el ZIP y hacer doble clic en **`start_instalacion.bat`**. Si faltan Python o Node.js
 los instala con winget (luego pide cerrar y volver a abrirlo); después prepara todo, compila y abre Chrome en kiosk.
 La clave de OpenAI se pega en el panel C (tecla C) y queda fuera del programa. El logo de FLAT se copia solo desde
-Descargas (`FLAT-Logo*.png`). Si algo falla: **`diagnostico_windows.bat`**.
+Descargas (`FLAT-Logo*.png`). Si algo falla: **`diagnostico_windows.bat`** (en Mac, **`diagnostico_mac.command`**):
+prueba la clave de OpenAI, graba 5 s del micrófono (hay que decir una frase), **los manda a OpenAI y muestra lo que
+transcribió** (la cadena completa del show) y prueba la conexión con la página web en vivo.
 
 Requisitos (manual): Python 3.10+, Node.js 18+, Google Chrome, y opcionalmente [Ollama](https://ollama.com).
 

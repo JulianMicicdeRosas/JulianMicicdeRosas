@@ -206,6 +206,7 @@ export class ConfigPanel {
         <div class="vu"><i data-vu></i><b data-peak></b></div>
         <div class="vu-info"><span data-db>—</span><span data-signal>—</span></div>
         <div class="vu-info"><span>Transcripción (OpenAI)</span><span data-openai>—</span></div>
+        <div class="vu-info"><span>Web en vivo (página)</span><span data-difusion>—</span></div>
         <div class="row"><label><input type="checkbox" data-voz> Placa del artista: cuando la persona empieza a hablar, el nombre se borra y arranca la animación (sin apretar S)</label></div>
         <div class="row">
           <span>Nivel de voz para arrancar:</span>
@@ -833,6 +834,13 @@ export class ConfigPanel {
       const st = status.openai;
       oa.textContent = st === 'connected' ? `conectada · ${status.openai_detail || ''}` : `${st}${status.openai_detail ? ` — ${status.openai_detail}` : ''}`;
       oa.className = st === 'connected' ? 'ok' : st === 'error' || st === 'reconnecting' ? 'bad' : '';
+    }
+    const dif = this.$('[data-difusion]');
+    if (dif && status.difusion !== undefined) {
+      // «ok» = la página web recibe lo de la sala (si no, dice «la sala no está transmitiendo»)
+      const st = String(status.difusion);
+      dif.textContent = st === 'ok' ? 'publicando ✓ (la web dice «EN VIVO»)' : st;
+      dif.className = st === 'ok' ? 'ok' : st === 'conectando' ? '' : 'bad';
     }
   }
 

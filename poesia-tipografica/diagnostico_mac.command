@@ -1,5 +1,5 @@
 #!/bin/bash
-# Diagnóstico: prueba la clave/API de OpenAI y graba 2 s del micrófono. No cambia nada.
+# Diagnóstico: clave/API de OpenAI, 5 s del micrófono transcriptos por OpenAI y la web en vivo. No cambia nada.
 cd "$(dirname "$0")" || exit 1
 if [ ! -x .venv/bin/python ]; then
   echo "Primero abre start_mac.command una vez (prepara Python)."

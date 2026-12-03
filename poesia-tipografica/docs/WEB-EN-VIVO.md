@@ -99,6 +99,24 @@ Arrancar el programa como siempre. En su ventana tiene que aparecer **«Difusió
 «sin conexión con la página», al lado está el motivo (clave incorrecta, dirección mal escrita, sin internet). Si el
 sitio no responde, el show de la sala sigue igual y vuelve a intentar solo.
 
+**¿Por qué la página dice «La sala no está transmitiendo en este momento» si estoy transmitiendo?** Ese cartel no
+mira OBS, el proyector ni el micrófono: aparece cuando **el programa de la sala** (`server.py`) no le mandó nada a la
+página en los últimos 15 s. Casi siempre es una de estas:
+
+1. Al `.env` de la PC de la sala le faltan `DIFUSION_URL` y `DIFUSION_CLAVE` (o tienen un espacio o una letra de más).
+2. La PC de la sala tiene una versión vieja del programa (sin la difusión): actualizarla.
+3. Se agregaron las líneas pero no se reinició el programa (el `.env` se lee al arrancar).
+4. La sala no tiene internet o el sitio rechaza la clave (si se corrió `npm run web:claves -- --nueva`, hay que
+   publicar el `config.php` nuevo).
+
+Dónde mirarlo en la sala: panel C → **«Web en vivo (página)»** (o panel D → «web en vivo»): `publicando ✓` cuando
+la página recibe; si no, dice por qué (`apagada (sin DIFUSION_URL…)`, `sin conexión con la página: …`). Si no
+publica, el título de la ventana también lo avisa. Y `diagnostico_windows.bat` / `diagnostico_mac.command` prueban la
+conexión con la página («✓ Web en vivo: la página acepta lo que manda esta compu»).
+
+La página de control **no** captura audio: el micrófono y el envío a OpenAI pasan siempre en la compu que corre el
+programa (la de la sala o una Mac con `start_mac.command`). La página de control sólo elige escenas y ajustes.
+
 Pasarle a quien va a mirar la dirección `https://elzorroazul.studio/charlas-sys/` y la contraseña. Se pide una vez
 por pestaña y dura 12 horas.
 
@@ -212,6 +230,9 @@ equivocada no publica ni entra, y una sala de prueba transmitió y un espectador
 
 **Página de control publicada el 3/12/2026** en `https://elzorroazul.studio/charlas-sys/control/` (contraseña de
 control entregada aparte; en `config.php` sólo su huella).
+
+3/12/2026, 22:30: el relé y la clave de la sala funcionan (una publicación de prueba con esa clave puso la página
+«EN VIVO»), pero la sala no estaba publicando.
 
 Falta: poner `DIFUSION_URL` y `DIFUSION_CLAVE` en el `.env` de la PC de la sala (las dos líneas se entregaron
 aparte, no están en ningún repositorio) y probar una función real con la sala transmitiendo. Para que la sala obedezca a la página de control, la PC de la

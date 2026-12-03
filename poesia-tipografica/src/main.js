@@ -572,6 +572,7 @@ async function boot() {
     let warn = '';
     if (mic === 'error' || mic === 'unavailable') warn = 'micrófono sin señal';
     else if (oa && oa !== 'connected') warn = oa === 'reconnecting' || oa === 'connecting' ? 'transcripción reconectando' : 'sin transcripción';
+    else if (lastStatus.difusion && lastStatus.difusion.startsWith('sin conexión')) warn = 'la web no recibe (sin conexión con la página)';
     const base = presentationTitle(settings);
     document.title = [warn && `⚠ ${warn}`, noticeText && `● ${noticeText}`, base].filter(Boolean).join(' · ');
   }

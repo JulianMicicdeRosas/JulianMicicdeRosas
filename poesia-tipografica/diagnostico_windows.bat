@@ -1,5 +1,5 @@
 @echo off
-REM Diagnóstico en Windows: prueba OpenAI (transcripción y director), la grilla de texto y el micrófono.
+REM Diagnóstico en Windows: prueba OpenAI, el micrófono (5 s que se mandan a OpenAI y vuelven transcriptos) y la web en vivo.
 chcp 65001 >nul
 cd /d "%~dp0"
 if not exist .venv (

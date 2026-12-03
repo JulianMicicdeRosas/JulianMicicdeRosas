@@ -3247,12 +3247,19 @@ async def main_async(args: argparse.Namespace) -> None:
     dif_url, dif_clave = os.environ.get("DIFUSION_URL", "").strip(), os.environ.get("DIFUSION_CLAVE", "").strip()
     if dif_url and dif_clave and not args.no_difusion:
         control = not args.sin_control_remoto and os.environ.get("CONTROL_REMOTO", "1").strip().lower() not in ("0", "no", "false")
+        hub.status["difusion"] = "conectando"
         hub.difusion = Difusion(dif_url, dif_clave, settings, hub, control=control)
         tasks.append(supervised("difusion", hub.difusion.run))
         log.info("Difusión en vivo activada → %s%s", hub.difusion.url,
                  " · acepta la página de control" if control else " · sin página de control")
     elif dif_url:
+        hub.status["difusion"] = "falta DIFUSION_CLAVE en el .env"
         log.warning("DIFUSION_URL está puesta pero falta DIFUSION_CLAVE: no se publica nada")
+    else:
+        # la página web dice «la sala no está transmitiendo» mientras esto no esté configurado
+        hub.status["difusion"] = "apagada (" + ("--no-difusion" if args.no_difusion else "sin DIFUSION_URL y DIFUSION_CLAVE en el .env") + ")"
+        log.info("Difusión en vivo apagada: la página web va a decir «la sala no está transmitiendo» "
+                 "(poner DIFUSION_URL y DIFUSION_CLAVE en el .env para publicar)")
     if audio is not None:
         tasks.append(supervised("audio", audio.run))
     else:
@@ -3526,6 +3533,7 @@ async def run_check() -> None:
 
     # ── OpenAI ──
     key = cfg.openai_api_key
+    accepted, tr = None, None
     if not key:
         print("✗ OpenAI: falta OPENAI_API_KEY en .env")
         ok = False
@@ -3535,7 +3543,6 @@ async def run_check() -> None:
             print("  ⚠ no empieza con 'sk-': ¿se copió completa?")
         hub = FrontendHub(cfg)
         tr = RealtimeTranscriber(cfg, hub, asyncio.Queue(), lambda *a: None)
-        accepted = None
         for proto in ("ga", "beta"):
             url, headers = tr._endpoint(proto)
             try:
@@ -3603,6 +3610,8 @@ async def run_check() -> None:
 
     # ── Micrófono ──
     print()
+    voz: np.ndarray | None = None  # lo grabado (mono, float), para mandarlo a OpenAI
+    voz_sr = 24000.0
     if sd is None:
         print(f"✗ Micrófono: sounddevice no disponible ({_SD_IMPORT_ERROR})")
         ok = False
@@ -3614,8 +3623,9 @@ async def run_check() -> None:
             info = sd.query_devices(dev, "input")
             nch = max(1, min(int(info.get("max_input_channels", 1)), 32))
             want = int(settings.get("canal") or cfg.audio_channel or 1)
-            print(f"· Micrófono: {info['name']} ({nch} entrada(s), se usa la {min(want, nch)}) — grabando 2 s, habla o aplaude…")
-            rec = sd.rec(int(2 * info["default_samplerate"]), samplerate=info["default_samplerate"],
+            print(f"· Micrófono: {info['name']} ({nch} entrada(s), se usa la {min(want, nch)})")
+            print("  → grabando 5 s: DECÍ UNA FRASE en voz alta (después se manda a OpenAI para transcribirla)…")
+            rec = sd.rec(int(5 * info["default_samplerate"]), samplerate=info["default_samplerate"],
                          channels=nch, dtype="int16", device=dev)
             sd.wait()
             if nch > 1:  # placa multicanal: dónde hay señal
@@ -3638,12 +3648,87 @@ async def run_check() -> None:
             else:
                 db = 20 * math.log10(peak / 32768)
                 print(f"✓ Señal: pico {db:.1f} dBFS" + ("  (muy baja: acerca el micrófono o sube la ganancia)" if db < -40 else ""))
+                voz, voz_sr = rec.reshape(-1).astype(np.float32) / 32768.0, float(info["default_samplerate"])
         except Exception as exc:
             ok = False
             print(f"✗ Micrófono: {exc}")
         print("\nDispositivos de entrada:")
         list_devices()
+
+    # ── La cadena completa: lo grabado va a OpenAI y vuelve transcripto (como en el show) ──
+    print()
+    if voz is None or not accepted or tr is None:
+        print("· Micrófono → OpenAI: no se pudo probar (falta " + ("señal del micrófono" if voz is None else "una sesión aceptada de OpenAI") + ")")
+        ok = False
+    else:
+        texto, motivo = await _check_transcribe(tr, accepted, voz, voz_sr)
+        if texto:
+            print(f"✓ Micrófono → OpenAI → transcripción: «{texto}»")
+        else:
+            ok = False
+            print(f"✗ Micrófono → OpenAI: no volvió texto ({motivo}). ¿Se habló durante los 5 s? ¿Es la entrada correcta?")
+
+    # ── Web en vivo (la página que dice «la sala no está transmitiendo») ──
+    dif_url, dif_clave = os.environ.get("DIFUSION_URL", "").strip(), os.environ.get("DIFUSION_CLAVE", "").strip()
+    if not dif_url or not dif_clave:
+        print("· Web en vivo: apagada (falta DIFUSION_URL y/o DIFUSION_CLAVE en el .env): la página va a decir «la sala no está transmitiendo»")
+    else:
+        api = dif_url if "?" in dif_url else dif_url.rstrip("/") + ("" if dif_url.rstrip("/").endswith(".php") else "/api.php")
+        try:
+            async with httpx.AsyncClient(timeout=10, follow_redirects=True) as http:
+                r = await http.post(api, params={"a": "pub"}, headers={"X-Clave-Emisor": dif_clave}, json={"eventos": []})
+                body = r.json() if "json" in r.headers.get("content-type", "") else {}
+            if r.status_code == 200 and body.get("ok"):
+                print(f"✓ Web en vivo: la página acepta lo que manda esta compu ({dif_url})")
+            else:
+                ok = False
+                print(f"✗ Web en vivo: la página rechazó la publicación ({body.get('error') or f'HTTP {r.status_code}'})"
+                      " → revisar DIFUSION_CLAVE (npm run web:claves) y que config.php esté publicado")
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            print(f"✗ Web en vivo: no llego a {api}: {exc}")
     print("\n" + ("Todo en orden." if ok else "Hay problemas: revisa las líneas con ✗.") + "\n")
+
+
+async def _check_transcribe(tr: "RealtimeTranscriber", proto: str, voz: np.ndarray, sr: float) -> tuple[str, str]:
+    """Diagnóstico: manda lo grabado (PCM16 24 kHz, en trozos como en vivo) y espera la transcripción."""
+    if abs(sr - 24000) > 1:
+        n = int(len(voz) * 24000 / sr)
+        voz = np.interp(np.arange(n) * (sr / 24000), np.arange(len(voz)), voz).astype(np.float32)
+    voz = np.concatenate([voz, np.zeros(24000, dtype=np.float32)])  # 1 s de silencio: cierra el tramo (VAD)
+    pcm = (np.clip(voz, -1, 1) * 32767).astype(np.int16).tobytes()
+    url, headers = tr._endpoint(proto)
+    partes: list[str] = []
+    motivo = "sin respuesta en 20 s"
+    try:
+        async with ws_connect(url, additional_headers=headers, open_timeout=15, max_size=None) as ws:
+            await ws.send(json.dumps(tr._session_update(proto)))
+            paso = 4800  # 100 ms
+            for i in range(0, len(pcm), paso * 2):
+                await ws.send(json.dumps({"type": "input_audio_buffer.append",
+                                          "audio": base64.b64encode(pcm[i:i + paso * 2]).decode("ascii")}))
+            await ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
+            fin = time.monotonic() + 20
+            while time.monotonic() < fin:
+                try:
+                    ev = json.loads(await asyncio.wait_for(ws.recv(), max(0.1, fin - time.monotonic())))
+                except asyncio.TimeoutError:
+                    break
+                et = ev.get("type", "")
+                if et == "conversation.item.input_audio_transcription.completed":
+                    t = (ev.get("transcript") or "").strip()
+                    if t:
+                        partes.append(t)
+                    fin = min(fin, time.monotonic() + 3)  # puede venir otro tramo
+                elif et == "conversation.item.input_audio_transcription.failed":
+                    motivo = f"falló: {(ev.get('error') or {}).get('message')}"
+                elif et == "error":
+                    e = ev.get("error") or {}
+                    if "buffer" not in str(e.get("code", "")) + str(e.get("message", "")):  # (commit vacío: el VAD ya cerró)
+                        motivo = f"error: {e.get('code') or e.get('type')}: {e.get('message')}"
+    except Exception as exc:  # noqa: BLE001
+        motivo = f"{type(exc).__name__}: {exc}"
+    return " ".join(partes), motivo
 
 
 def list_devices() -> None:
