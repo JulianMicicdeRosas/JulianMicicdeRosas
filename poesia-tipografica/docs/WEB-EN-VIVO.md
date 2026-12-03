@@ -163,9 +163,12 @@ Para mirar a mano desde la misma red sin subir nada: en la carpeta `web/`, `php 
   podría probar contraseñas contra la huella sin pasar por la página: elegir una que no sea obvia.
 - Para dejar de transmitir sin tocar el sitio: borrar `DIFUSION_URL` del `.env`, o arrancar con `--no-difusion`.
 
-## Qué no se probó
+## Estado
 
-Todo esto se probó con un servidor PHP local, no en el hosting real ni con la publicación por GitHub: falta
-comprobar ahí que «Publicar en Namecheap» acepte la carpeta (trae archivos `.php` y un `.htaccess` dentro de
-`datos/`), que la carpeta se sirva bien y que `datos/` se pueda escribir. Si la página queda
-en «Sin conexión con la página», mirar los permisos de escritura de `charlas-sys/datos/`.
+**Publicada el 3/12/2026** en `https://elzorroazul.studio/charlas-sys/` (proyecto «FLAT - Desarrollos»,
+`web/elzorroazul.studio/charlas-sys/`, publicada por «Publicar en Namecheap»). Comprobado en el hosting real: la
+página abre, el relé escribe en `datos/`, ni `datos/` ni `config.php` se pueden leer desde la web, una clave
+equivocada no publica ni entra, y una sala de prueba transmitió y un espectador la vio «● EN VIVO» siguiendo el loop.
+
+Falta: poner `DIFUSION_URL` y `DIFUSION_CLAVE` en el `.env` de la PC de la sala (las dos líneas se entregaron
+aparte, no están en ningún repositorio) y probar una función real con la sala transmitiendo.
