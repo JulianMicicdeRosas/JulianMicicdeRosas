@@ -247,7 +247,7 @@ class SettingsStore:
             "marca", "muro", "formato", "canal", "canal2", "forma_grilla", "grilla_preset", "tratamiento",
             "inicio_por_voz", "umbral_voz", "presentacion", "grabar", "carpeta_grabaciones", "cero", "brillo", "dibujo_letras", "franjas", "loop_estilo",
             # marcas de migración: que una corrección automática se aplique una sola vez (y no pise lo elegido)
-            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "estetica_v15", "titulo_flat_v16", "logos_ocultos", "logos_ocultos_v17", "web_vista", "formato_v9", "formato_v10", "imagenes_v7")
+            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "estetica_v15", "titulo_flat_v16", "logos_ocultos", "logos_ocultos_v17", "web_vista", "placas_auto", "formato_v9", "formato_v10", "imagenes_v7")
 
     def __init__(self, path: str) -> None:
         self.path = path

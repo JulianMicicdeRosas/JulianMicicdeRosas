@@ -721,7 +721,10 @@ async function boot() {
       }
     },
     key_status: (m) => config.setKeyStatus(m),
-    cronograma: (m) => config.setCronograma(m),
+    cronograma: (m) => {
+      config.setCronograma(m);
+      if (!ESPECTADOR && !REMOTO) config.autoPlacas(m); // el día de las diapositivas, las teclas 1 … 8 son sus placas
+    },
     grabacion: (m) => {
       config.setRecInfo(m);
       noteRecording(m);

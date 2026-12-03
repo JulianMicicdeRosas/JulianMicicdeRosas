@@ -175,7 +175,8 @@ const must = (cond, msg) => {
       const img = first ? await fetch(first) : null;
       return { grupos: Object.keys(j.logos).length, apoyan: (j.logos['logos/apoyan'] || []).length, flat: (j.logos['logos/flat'] || []).length, ok: img?.ok, tipo: img?.headers.get('content-type') };
     });
-    must(r.apoyan === 4 && r.flat === 1 && r.ok, JSON.stringify(r));
+    const esperados = fs.readdirSync(path.join(ROOT, 'logos', 'apoyan')).filter((f) => /\.(png|jpe?g|svg|webp)$/i.test(f)).length;
+    must(r.apoyan === esperados && r.flat === 1 && r.ok, JSON.stringify(r));
     return `${r.grupos} grupos · apoyan ${r.apoyan} · FLAT ${r.flat}`;
   });
 

@@ -897,6 +897,25 @@ export class ConfigPanel {
     this._renderCrono();
   }
 
+  /**
+   * El día que tiene placas en imagen (public/placas/<fecha>), la primera vez que llega su cronograma se cargan
+   * solas en Artistas (1 … 8, en el orden del line-up). Una sola vez por día: si después se cambian a mano, quedan.
+   */
+  autoPlacas(c) {
+    const d = new Date();
+    const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (!c?.placas?.length || c.fecha !== hoy || this.getSettings().placas_auto === hoy) return false;
+    const keys = this._cronoKeys(c.placas);
+    const picked = c.placas.map((x, i) => ({ name: x.nombre, tecla: keys[i], imagen: x.imagen })).filter((a) => a.tecla);
+    if (!picked.length) return false;
+    this._commit((s) => {
+      s.artists = picked;
+      s.placas_auto = hoy;
+    });
+    console.info('[placas] cargadas las placas del día:', picked.length);
+    return true;
+  }
+
   _cronoKeys(list) {
     // teclas en orden: 1 … 9 y después letras que no son del show
     const keys = [...'123456789abeghijkmnoqruvwxy'].filter((k) => !RESERVED_KEYS.has(k));

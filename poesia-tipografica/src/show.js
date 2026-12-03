@@ -184,12 +184,13 @@ export class Show {
   /** Zonas sin palabras sueltas (fracción del cuadro, desde abajo): el logo de FLAT y el carrusel. */
   _reserveCorners(ar = 2.5) {
     const f = this.field;
-    const fx0 = f.focus.x0 / f.W + 0.5, fw = f.focus.w / f.W; // la pared de frente, en fracción del cuadro
-    const wallAr = f.focus.w / f.H;
-    const LW = 0.12, SW = 0.16, SH = 0.3, M = 0.03, B = 0.04, aire = 0.02; // como en el CSS de #corner y #sponsors
+    const W = f.W, H = f.H, x0 = f.focus.x0 + W / 2, ww = f.focus.w; // la pared de frente (unidades del mundo)
+    // como en el CSS de #corner y #sponsors (--cs, --cl, --cb, --cm, --cr)
+    const S = Math.min(H * 0.42, ww * 0.28), L = S * 0.34, B = H * 0.05, M = ww * 0.03, R = S * 0.17, aire = H * 0.03;
+    const top = (h) => (B + R + L + h + aire) / H;
     f.reservedFrac = [
-      { x0: fx0, x1: fx0 + fw * (M + LW + aire), y0: 0, y1: B + (LW * wallAr) / Math.max(0.3, ar) + aire * 2 },
-      { x0: fx0 + fw * (1 - M - SW - aire), x1: fx0 + fw, y0: 0, y1: B + SH + aire * 2 },
+      { x0: x0 / W, x1: (x0 + M + Math.min(L * Math.max(0.3, ar), S * 1.1) + aire) / W, y0: 0, y1: top(0) },
+      { x0: (x0 + ww - M - S - aire) / W, x1: (x0 + ww) / W, y0: 0, y1: top(S * 0.1) },
     ];
   }
 

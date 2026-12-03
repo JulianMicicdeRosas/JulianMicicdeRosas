@@ -247,7 +247,7 @@ en un Chrome común, igual sigue gracias al reloj de respaldo.
 
 En la tecla 0 la pantalla está negra salvo las palabras dichas, el logo de FLAT abajo a la izquierda y, abajo a la
 derecha, el carrusel «Esto es posible gracias a» con todos los logos del loop de a uno y su rol (como en
-flatfestival.org). Los dos entran armándose y las palabras nunca se ponen encima. Si no llega transcripción, sólo quedan los logos. Para que
+flatfestival.org), con su logo del mismo alto y a la misma altura que el de FLAT. Los dos entran armándose y las palabras nunca se ponen encima. Si no llega transcripción, sólo quedan los logos. Para que
 eso no pase (o dure lo menos posible):
 
 - **OpenAI se corta, expira o se cuelga** (conectado pero sin responder): se detecta en ~20 s y se reconecta en ~1 s.
@@ -375,7 +375,10 @@ ocupa toda la pared de frente y **se arma**: letras que llegan volando a su luga
 glitch. De una placa a otra pasa con glitch; al ir a la tecla 0 (o a S, T, L…) **se desarma**: las partes con luz se
 vuelven letras que saltan y caen, y recién después entran los logos del 0. Las del 4/12 (Conexión Sonora, 8 placas) ya
 están en `public/placas/2026-12-04/` y el panel C → Cronograma del día las propone primero («Placas del día» → «Usar
-estas 8 placas»: teclas 1 … 8, sin cambiar la presentación del loop). Para otro día:
+estas 8 placas»: teclas 1 … 8, sin cambiar la presentación del loop). **Ese día se cargan solas** en Artistas la
+primera vez que el programa lee el cronograma, en el orden del line-up del PDF (1 Clínica de VJ · 2 Ableton Live 13 ·
+3 Soundexile · 4 Locyfer · 5 Kamishibai · 6 Remigi y Gapp · 7 Te voy a hacer bailar · 8 Brindis); si después se
+cambian a mano, quedan como se dejaron. Para otro día:
 `node tools/placas_dia.cjs --origen <carpeta con las diapositivas> --destino public/placas/<fecha>` (los textos de cada
 placa están al principio del archivo) y volver a compilar.
 
