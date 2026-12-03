@@ -8,3 +8,8 @@ __pycache__/
 .chrome-ventana/
 settings.local.json*
 logs/
+# versión alojada: lo que es del servidor no se versiona
+web/.compilado/
+web/charlas-sys/config.php
+web/charlas-sys/datos/*
+!web/charlas-sys/datos/.htaccess

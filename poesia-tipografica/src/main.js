@@ -20,6 +20,7 @@ import { GlyphAtlas, loadFonts } from './glyphAtlas.js';
 import { TypeField } from './typeField.js';
 import { createPostFX } from './postfx.js';
 import { BackendSocket } from './socket.js';
+import { RelaySocket, staticLogos } from './relay.js';
 import { DebugPanel } from './debugPanel.js';
 import { localArtDirection, normalizeDirection } from './localDirector.js';
 import { sampleFigure } from './svgSampler.js';
@@ -53,6 +54,12 @@ const OBS = typeof window !== 'undefined' && (!!window.obsstudio || params.get('
 // (ahí el panel C queda ilegible y se vería en la pared). Abre el panel C, manda las teclas del show a la salida por
 // el backend («mando») y no le habla al backend como si fuera el show (sesión, grabación de teclas, preroll).
 const CONTROL = params.get('control') === '1';
+// Espectador por internet: la versión alojada (compilada con «npm run web») o ?ver=1. No habla con server.py: sigue
+// a la sala a través del relé (api.php del hosting). Sólo mira: sin panel C, sin teclas del show, sin micrófono.
+const WEB = import.meta.env.VITE_WEB === '1';
+const ESPECTADOR = !CONTROL && (WEB || params.get('ver') === '1');
+const SIGUE = CONTROL || ESPECTADOR; // páginas que acompañan la escena real de la salida
+const RELE = params.get('rele') || new URL('api.php', location.href).href;
 const CONFIG = {
   pool: Math.round(Math.min(100000, Math.max(2000, num('pool', poolFor())))), // muro de 40 filas ≈ 11 000 letras (en 1822 × 737) + caída + títulos
   points: Math.round(Math.min(300000, Math.max(0, num('points', 80000)))),
@@ -346,7 +353,7 @@ async function boot() {
     const now = performance.now(), dt = Math.min(0.1, (now - lastVoiceT) / 1000);
     lastVoiceT = now;
     // los primeros 3 s de la placa no cuentan (presentación, aplausos)
-    if (replayMode || show.state !== 'artist' || settings.inicio_por_voz === false || now - (show.artistAt || 0) < 3000) {
+    if (replayMode || ESPECTADOR || show.state !== 'artist' || settings.inicio_por_voz === false || now - (show.artistAt || 0) < 3000) {
       voiceFor = 0;
       return;
     }
@@ -460,6 +467,15 @@ async function boot() {
     }
     // v10: tres paredes (oeste 3175 · norte 1775 · este 3450) en 8400 × 690, una sola vez si estaba un formato anterior
     if (!s.formato_v10) s = { ...s, formato: ['1024x768', '1822x737', '', undefined].includes(s.formato) ? '8400x690/3175,1775,3450' : s.formato, formato_v10: true };
+    // v14: grupo nuevo de logos («apoyan») detrás del último grupo de un loop ya guardado, una sola vez
+    if (!s.loop_apoyan_v14) {
+      const loop = [...(s.loop || [])];
+      const last = loop.reduce((i, st, k) => (st && st.tipo === 'logos' ? k : i), -1);
+      if (last >= 0 && !loop.some((st) => st && st.carpeta === 'logos/apoyan')) {
+        loop.splice(last + 1, 0, structuredClone(DEFAULT_SETTINGS.loop.find((st) => st.carpeta === 'logos/apoyan')));
+      }
+      s = { ...s, loop, loop_apoyan_v14: true };
+    }
     // v13: el modelo devuelve la imagen como arte ASCII con tonos y el telón la dibuja eligiendo la letra (una vez;
     // va al final para que ninguna migración anterior lo pise)
     if (!s.ascii_v13) s = { ...s, imagenes: 'grilla', forma_grilla: 'llm', grilla_preset: 'densidad', dibujo_letras: 'hibrido', ascii_v13: true };
@@ -541,6 +557,7 @@ async function boot() {
       tick();
     });
   async function fetchLogos(carpeta) {
+    if (ESPECTADOR) return staticLogos(carpeta, RELE); // la versión alojada trae los logos con la página
     await waitBackend();
     return new Promise((resolve, reject) => {
       const id = ++logoReqId;
@@ -575,7 +592,11 @@ async function boot() {
   const logUi = (ev) => !replayMode && socket?.send({ type: 'ui', ...ev });
   let lastSpeechStop = 0; // tecla 0: pausas largas → párrafo nuevo
   let mandoAt = 0, estadoAt = 0, sincronizadoCon = ''; // ventana de control: última tecla mandada y último aviso de la salida
-  const socket = new BackendSocket(CONFIG.ws, {
+  const socket = new (ESPECTADOR ? RelaySocket : BackendSocket)(ESPECTADOR ? RELE : CONFIG.ws, {
+    // (espectador) la sala dejó de transmitir: se vuelve al loop; cuando vuelve, la escena llega con el «estado»
+    en_vivo: (m) => {
+      if (!m.en_vivo && show.state !== 'loop') show.goLoop();
+    },
     open: () => {
       debug.setStatus({ backend: 'connected' });
       config.setBackend(true);
@@ -667,9 +688,11 @@ async function boot() {
     // la salida avisa cada segundo (o al cambiar) qué hay en la pared: la ventana de control lo muestra en el panel
     // y, si su vista previa quedó en otra escena (la salida se recargó, se abrió con el show empezado), la acomoda
     estado: (m) => {
-      if (!CONTROL || replayMode || !m.escena) return;
+      if (!SIGUE || replayMode || !m.escena) return;
       estadoAt = performance.now();
       const a = sceneNow(), b = m.escena;
+      // el espectador también acompaña el paso del loop (logos, título): que vea lo mismo que la pared
+      if (ESPECTADOR && b.state === 'loop' && a.state === 'loop' && Number.isInteger(b.loop) && b.loop !== show.loopIndex) show.goLoop(b.loop - 1);
       const igual = a.state === b.state && a.mode === b.mode && (a.variant || null) === (b.variant || null) && a.artist === b.artist && !!a.recording === !!b.recording;
       // recién apretada una tecla las dos páginas están cambiando de escena: se espera a que se asienten
       const destino = JSON.stringify(b);
@@ -678,7 +701,7 @@ async function boot() {
         if (b.state === 'loop') show.goLoop();
         else resumeAfterReload({ ...b });
       } else if (igual) sincronizadoCon = '';
-      config.setState(`pared · ${m.label || show.label()}`);
+      if (CONTROL) config.setState(`pared · ${m.label || show.label()}`);
     },
     replay_end: () => notify('Fin de la re-proyección', true),
     prompt_preview: (m) => config.setPromptPreview(m),
@@ -699,6 +722,13 @@ async function boot() {
     // ajustes guardados desde otra ventana (la de control): la salida los toma al instante. La de control no, para
     // no pisar lo que se está tocando en su panel.
     settings: (m) => {
+      if (ESPECTADOR && m.settings) {
+        // los ajustes de la sala (artistas, loop, formato, marca): se toman tal cual y no se guardan en este navegador
+        const antes = JSON.stringify([settings.loop, settings.presentacion]);
+        setSettings({ ...settings, ...m.settings }, { persist: false });
+        if (show.state === 'loop' && JSON.stringify([settings.loop, settings.presentacion]) !== antes) show.goLoop();
+        return;
+      }
       if (CONTROL || replayMode || !backendSettingsLoaded || !m.settings) return;
       setSettings({ ...settings, ...m.settings }, { persist: false });
       if (config.isOpen) config.render();
@@ -862,6 +892,7 @@ async function boot() {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (ESPECTADOR && k !== 'f') return; // el espectador sólo mira (F: pantalla completa)
     if (SHOW_KEY.test(k) || show.artistForKey(k) >= 0) {
       if (replayMode) return; // re-proyectando: el show lo conduce la grabación
       e.preventDefault();
@@ -1109,14 +1140,15 @@ async function boot() {
   });
 
   const sceneNow = () => ({ state: show.state, mode: show.mode, variant: show.variant, artist: show.artistIdx, recording: show.recording });
-  if (!CONTROL) {
+  if (!SIGUE) {
     // la salida le cuenta su escena a la ventana de control: al cambiar y, si no, cada 5 s (para la que recién abre)
     // con la escena van los cuadros por segundo reales de la salida y si los está dando el navegador o el respaldo
     // (por debajo de 20 el show se ve en cámara lenta: el motor no avanza más de 1/20 s por cuadro)
     let prev = '', beat = 0, antes = { ...tickStats };
     setInterval(() => {
       if (replayMode || !socket?.open) return;
-      const escena = sceneNow(), s = JSON.stringify(escena);
+      // (con el paso del loop: el espectador por internet muestra el mismo grupo de logos que la pared)
+      const escena = { ...sceneNow(), ...(show.state === 'loop' ? { loop: show.loopIndex } : {}) }, s = JSON.stringify(escena);
       if (s === prev && ++beat < 5) return;
       prev = s;
       beat = 0;

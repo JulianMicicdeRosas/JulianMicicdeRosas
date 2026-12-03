@@ -452,6 +452,17 @@ Lo que se repite es la secuencia completa (qué palabra, qué imagen, qué estad
 cada letra tiene azar propio en cada función, así que no es un video cuadro por cuadro sino la misma obra otra vez.
 Para un video fijo, grabar la pantalla durante la re-proyección (OBS).
 
+## El show en vivo por internet
+
+Para que alguien lo vea desde otra computadora: la carpeta **`web/charlas-sys/`** se sube al hosting (pensada para
+`https://www.elzorroazul.studio/charlas-sys`) y el programa de la sala le publica lo que pasa. Quien entra con la
+contraseña ve lo mismo que la pared, con cerca de un segundo de demora, y sólo mira. Paso a paso, claves y qué viaja:
+**[`docs/WEB-EN-VIVO.md`](docs/WEB-EN-VIVO.md)**.
+
+- En la sala: `DIFUSION_URL` y `DIFUSION_CLAVE` en `.env`. Sin ellas no se publica nada.
+- `npm run web` vuelve a armar la carpeta (`--logos <carpeta>` para llevar los logos de la sala).
+- `?ver=1&rele=<dirección del api.php>` abre el modo espectador desde la página común (para probar).
+
 ## Pruebas
 
 - **`npm test`** (o `python tests/test_server.py`): las partes puras del backend —imagen ASCII a tonos, origen del
@@ -463,7 +474,10 @@ Para un video fijo, grabar la pantalla durante la re-proyección (OBS).
   (`npm i -g playwright && npx playwright install chromium`) y los puertos 5173, 8765, 9970 y 9971 libres (cerrar el
   show antes). Trabaja en una carpeta temporal: no toca `Documentos/Ciclo FLAT`.
 
-Correr las dos antes de cada función y después de cualquier cambio.
+- **`npm run e2e:web`**: el espejo en vivo: una sala simulada publica en un relé (PHP local) y un espectador entra
+  con la contraseña y tiene que ver lo mismo. Necesita PHP en la línea de comandos y el puerto 8088 libre.
+
+Correr las dos primeras antes de cada función y después de cualquier cambio.
 
 **Avisos al operador:** lo que el operador tiene que leer («Ningún artista tiene la tecla 6», «No hay artista 3», «Fin
 de la re-proyección») aparece 8 s en rojo arriba del panel C y en el título de la ventana. Nunca en la pared.

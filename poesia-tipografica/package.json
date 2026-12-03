@@ -10,7 +10,9 @@
     "preview": "vite preview --port 5173 --strictPort",
     "server": "python server.py",
     "e2e": "node tests/e2e/correr.cjs",
-    "test": "python tests/test_server.py"
+    "test": "python tests/test_server.py",
+    "web": "node tools/armar_web.mjs",
+    "e2e:web": "node tests/e2e/web.cjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.1.0",

@@ -158,21 +158,32 @@ const must = (cond, msg) => {
   });
 
   await check('una página de otro origen no puede conectarse al backend', async () => {
-    const other = await browser.newPage();
-    await other.goto('data:text/html,<p>otra pagina</p>');
-    const r = await other.evaluate(
-      () =>
-        new Promise((res) => {
-          const ws = new WebSocket('ws://127.0.0.1:8765');
-          let got = false;
-          ws.onmessage = () => (got = true);
-          ws.onclose = (e) => res({ got, code: e.code });
-          setTimeout(() => res({ got, code: 'sigue abierta' }), 4000);
-        }),
-    );
-    await other.close();
-    must(!r.got && r.code !== 'sigue abierta', `recibió datos o quedó abierta (${JSON.stringify(r)})`);
-    return `cerrada (código ${r.code}) sin recibir nada`;
+    // el saludo de WebSocket hecho a mano, con el encabezado Origin de otra página (un navegador nuevo ni siquiera
+    // deja intentarlo desde una página ajena, así que se prueba directo contra el servidor)
+    const r = await new Promise((resolve) => {
+      const req = require('http').request({ host: '127.0.0.1', port: 8765, path: '/', headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': Buffer.from('prueba-de-origen').toString('base64'), Origin: 'https://otra-pagina.example' } });
+      const fin = setTimeout(() => resolve({ code: 'sin respuesta' }), 5000);
+      req.on('upgrade', (res, socket, head) => {
+        let buf = Buffer.alloc(0);
+        const mirar = (d) => {
+          buf = Buffer.concat([buf, d]);
+          // primer cuadro que manda el servidor: 0x88 = cierre, con su código; 0x81 = texto (el «hello»)
+          if (buf.length >= 4) {
+            clearTimeout(fin);
+            socket.destroy();
+            resolve(buf[0] === 0x88 ? { code: buf.readUInt16BE(2) } : { code: 'recibió datos', primer: buf[0] });
+          }
+        };
+        socket.on('data', mirar);
+        if (head && head.length) mirar(head); // el cierre puede venir pegado a la respuesta del saludo
+        socket.on('close', () => (clearTimeout(fin), resolve({ code: 'cerró sin avisar' })));
+      });
+      req.on('response', (res) => (clearTimeout(fin), resolve({ code: `HTTP ${res.statusCode}` })));
+      req.on('error', (e) => (clearTimeout(fin), resolve({ code: e.message })));
+      req.end();
+    });
+    must(r.code === 1008, `el servidor no la rechazó como se esperaba (${JSON.stringify(r)})`);
+    return 'rechazada (código 1008) sin recibir nada';
   });
 
   await check('título del loop en sólido', async () => {

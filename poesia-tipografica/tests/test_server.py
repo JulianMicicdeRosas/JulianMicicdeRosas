@@ -107,6 +107,31 @@ def test_carpeta_de_grabaciones():
     assert S.check_writable(os.path.join(os.sep, "proc", "no_se_puede")) is not None or os.name == "nt"
 
 
+def test_difusion_publica_solo_lo_que_hace_falta():
+    store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
+    store.update({"artists": [{"name": "Ada"}], "device": "Micrófono de la sala", "canal": 3, "carpeta_grabaciones": "C:\\privado",
+                  "presentacion": "charlas"})
+    d = S.Difusion("https://ejemplo.org/charlas-sys", "clave", store)
+    assert d.url == "https://ejemplo.org/charlas-sys/api.php"
+    assert S.Difusion("https://ejemplo.org/x/api.php", "c", store).url == "https://ejemplo.org/x/api.php"
+    for tipo in ("word_delta", "verse_completed", "art_direction", "speech", "estado"):
+        d.tomar(tipo, {"x": 1})
+    for tipo in ("status", "devices", "inputs", "key_status", "grabacion", "cronograma", "logos", "hello", "settings", "mando"):
+        d.tomar(tipo, {"clave": "no debe salir"})
+    assert [m["type"] for m in d.cola] == ["word_delta", "verse_completed", "art_direction", "speech", "estado"]
+    pub = d.ajustes_publicos()
+    assert pub["artists"] == [{"name": "Ada"}] and pub["presentacion"] == "charlas"
+    assert not {"device", "canal", "carpeta_grabaciones"} & set(pub), "salieron ajustes que son sólo de la sala"
+
+
+def test_difusion_limita_el_nivel_de_voz():
+    d = S.Difusion("https://ejemplo.org/a", "c", S.SettingsStore(os.path.join(tempfile.mkdtemp(), "a.json")))
+    for _ in range(50):
+        d.tomar("audio_reactive", {"rms": 0.5, "freq": 180, "level": 0.4, "db": -12, "bands": [1, 2, 3]})
+    assert len(d.cola) == 1, "el nivel de voz tiene que salir a lo sumo 5 veces por segundo"
+    assert set(d.cola[0]) == {"type", "rms", "freq", "level"}
+
+
 if __name__ == "__main__":
     fallas = 0
     for nombre, fn in sorted(globals().items()):

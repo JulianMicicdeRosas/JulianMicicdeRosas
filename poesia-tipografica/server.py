@@ -247,7 +247,7 @@ class SettingsStore:
             "marca", "muro", "formato", "canal", "canal2", "forma_grilla", "grilla_preset", "tratamiento",
             "inicio_por_voz", "umbral_voz", "presentacion", "grabar", "carpeta_grabaciones", "cero", "brillo", "dibujo_letras", "franjas",
             # marcas de migración: que una corrección automática se aplique una sola vez (y no pise lo elegido)
-            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "formato_v9", "formato_v10", "imagenes_v7")
+            "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "formato_v9", "formato_v10", "imagenes_v7")
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -575,6 +575,93 @@ class SessionRecorder:
             self.ev.close()
 
 
+class Difusion:
+    """Espejo en vivo por internet: publica lo que pasa en el show en un relé (el api.php de la página alojada), para
+    que quien entre a esa página desde otra computadora vea lo mismo que la sala. Sólo sale lo que hace falta para
+    dibujar (palabras, versos, imágenes, escena, nivel de voz y ajustes): nunca el audio ni la clave de OpenAI.
+
+    Se activa con DIFUSION_URL y DIFUSION_CLAVE en .env. Si el relé no responde, el show sigue igual."""
+
+    TIPOS = {"word_delta", "verse_completed", "verse_discard", "art_direction", "speech", "estado", "audio_reactive"}
+    # ajustes que son de esta computadora y no hacen falta para dibujar
+    LOCALES = {"device", "canal", "canal2", "grabar", "carpeta_grabaciones", "franjas"}
+
+    def __init__(self, url: str, clave: str, settings: "SettingsStore", hub: "FrontendHub | None" = None) -> None:
+        self.url = url if "?" in url else url.rstrip("/") + ("" if url.rstrip("/").endswith(".php") else "/api.php")
+        self.clave = clave
+        self.settings = settings
+        self.hub = hub
+        self.cola: deque[dict[str, Any]] = deque(maxlen=3000)
+        self._audio_at = 0.0
+        self._ajustes = ""
+        self.estado = ""
+
+    def tomar(self, type_: str, payload: dict[str, Any]) -> None:
+        """Lo llama el hub con cada mensaje que emite; se queda con lo que le sirve a un espectador."""
+        if type_ not in self.TIPOS:
+            return
+        if type_ == "audio_reactive":
+            now = time.monotonic()
+            if now - self._audio_at < 0.2:  # el nivel de voz, 5 veces por segundo (llega 30 o más)
+                return
+            self._audio_at = now
+            payload = {k: payload.get(k) for k in ("rms", "freq", "level")}
+        self.cola.append({"type": type_, **payload})
+
+    def ajustes_publicos(self) -> dict[str, Any]:
+        data = {k: v for k, v in self.settings.data.items() if k not in self.LOCALES}
+        if len(json.dumps(data, ensure_ascii=False)) > 3_000_000:
+            # logos o tipografía subidos a mano (data: de varios MB): no viajan; el espectador usa los de la página
+            data = json.loads(json.dumps(data))
+            for st in data.get("loop") or []:
+                if isinstance(st, dict):
+                    st["imagenes"] = []
+            if isinstance(data.get("marca"), dict):
+                data["marca"]["fuente"] = ""
+        return data
+
+    def _aviso(self, estado: str) -> None:
+        if estado == self.estado:
+            return
+        self.estado = estado
+        (log.info if estado == "ok" else log.warning)("Difusión en vivo: %s (%s)", "publicando" if estado == "ok" else estado,
+                                                      self.url.split("?")[0])
+        if self.hub is not None:
+            self.hub.set_status(difusion=estado)
+
+    async def run(self) -> None:
+        espera, ultimo = 0.35, 0.0
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=True) as http:
+            while True:
+                await asyncio.sleep(espera)
+                lote: list[dict[str, Any]] = []
+                ajustes = json.dumps(self.ajustes_publicos(), ensure_ascii=False, sort_keys=True)
+                if ajustes != self._ajustes:
+                    lote.append({"type": "settings", "settings": json.loads(ajustes)})
+                while self.cola and len(lote) < 600:
+                    lote.append(self.cola.popleft())
+                # sin novedades igual se saluda cada 5 s: así la página sabe que la sala está transmitiendo
+                if not lote and time.monotonic() - ultimo < 5:
+                    continue
+                try:
+                    r = await http.post(self.url, params={"a": "pub"}, json={"eventos": lote},
+                                        headers={"X-Clave-Emisor": self.clave})
+                    if r.status_code == 200 and r.json().get("ok"):
+                        if lote and lote[0]["type"] == "settings":
+                            self._ajustes = ajustes
+                        ultimo, espera = time.monotonic(), 0.35
+                        self._aviso("ok")
+                        continue
+                    motivo = (r.json().get("error") if "json" in r.headers.get("content-type", "") else "") or f"HTTP {r.status_code}"
+                except Exception as exc:  # noqa: BLE001
+                    motivo = str(exc) or exc.__class__.__name__
+                # no salió: lo importante vuelve a la cola (el nivel de voz viejo no sirve) y se espera un poco más
+                for m in reversed([m for m in lote if m["type"] not in ("audio_reactive", "settings")]):
+                    self.cola.appendleft(m)
+                espera = min(10.0, max(1.0, espera * 2))
+                self._aviso(f"sin conexión con la página: {motivo}"[:160])
+
+
 class FrontendHub:
     """Servidor WebSocket local. Difunde sin backpressure (los clientes son locales)."""
 
@@ -587,6 +674,7 @@ class FrontendHub:
         self.session: dict[str, Any] = {"recording": False, "mode": "poema"}
         self.hello_extra: Callable[[], dict[str, Any]] = lambda: {}
         self.recorder: SessionRecorder | None = None
+        self.difusion: Difusion | None = None  # espejo en vivo por internet (DIFUSION_URL)
 
     @staticmethod
     def origin_allowed(origin: str | None) -> bool:
@@ -649,6 +737,8 @@ class FrontendHub:
     def emit(self, type_: str, **payload: Any) -> None:
         if self.recorder is not None and type_ not in _NO_RECORD:
             self.recorder.event("msg", m={"type": type_, **payload})
+        if self.difusion is not None:
+            self.difusion.tomar(type_, payload)
         if not self.clients:
             return
         broadcast(self.clients, self._encode(type_, **payload))
@@ -3074,6 +3164,14 @@ async def main_async(args: argparse.Namespace) -> None:
 
     tasks.append(supervised("grabacion", recorder_tick))
     tasks.append(supervised("cronograma", cronograma_tick))
+    # espejo en vivo: la página alojada (p. ej. elzorroazul.studio/charlas-sys) muestra lo mismo que la sala
+    dif_url, dif_clave = os.environ.get("DIFUSION_URL", "").strip(), os.environ.get("DIFUSION_CLAVE", "").strip()
+    if dif_url and dif_clave and not args.no_difusion:
+        hub.difusion = Difusion(dif_url, dif_clave, settings, hub)
+        tasks.append(supervised("difusion", hub.difusion.run))
+        log.info("Difusión en vivo activada → %s", hub.difusion.url)
+    elif dif_url:
+        log.warning("DIFUSION_URL está puesta pero falta DIFUSION_CLAVE: no se publica nada")
     if audio is not None:
         tasks.append(supervised("audio", audio.run))
     else:
@@ -3488,6 +3586,8 @@ def main() -> None:
     parser.add_argument("--no-openai", action="store_true", help="no conectar a OpenAI Realtime")
     parser.add_argument("--env", default=".env", help="ruta del archivo .env")
     parser.add_argument("--no-record", action="store_true", help="no grabar la sesión (audio + eventos)")
+    parser.add_argument("--no-difusion", action="store_true",
+                        help="no publicar el show en la página alojada aunque DIFUSION_URL esté en .env")
     parser.add_argument("--audio-archivo", default="", metavar="WAV",
                         help="prueba sin micrófono: este .wav entra como si fuera la voz (en bucle)")
     parser.add_argument("--replay", default="", metavar="CARPETA",

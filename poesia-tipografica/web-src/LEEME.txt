@@ -1,0 +1,22 @@
+charlas-sys · el show en vivo por internet
+==========================================
+
+Esta carpeta se sube ENTERA a la raíz del sitio (donde están wp-admin, wp-content…), con el nombre charlas-sys.
+Queda en  https://www.elzorroazul.studio/charlas-sys
+
+Antes de usarla, en el servidor:
+  1. Copiar  config.ejemplo.php  como  config.php  (en esta misma carpeta).
+  2. Abrir config.php y elegir las dos claves: la del emisor (la PC de la sala) y la del espectador (la que se
+     comparte con quien va a mirar).
+
+En la PC de la sala, en el archivo .env del programa:
+  DIFUSION_URL=https://www.elzorroazul.studio/charlas-sys
+  DIFUSION_CLAVE=la misma clave del emisor que en config.php
+
+Ojo al subir: dentro de datos/ hay un archivo que empieza con punto (.htaccess). Algunos programas de FTP y
+administradores de archivos los ocultan: activar «mostrar archivos ocultos» y comprobar que se haya subido. (Si no
+se sube, igual nadie puede leer los datos desde la web: cada archivo lleva su propia traba. Es una segunda llave.)
+
+Logos: los de la carpeta logos/<grupo>/. Para sumar o sacar uno alcanza con subir o borrar el archivo ahí.
+
+Paso a paso completo: docs/WEB-EN-VIVO.md en el repositorio del programa.

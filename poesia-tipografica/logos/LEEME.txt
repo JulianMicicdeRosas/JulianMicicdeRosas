@@ -17,6 +17,9 @@ planilla, con el mismo orden. Orden del loop:
                      04 Consulado Honorario de Alemania · 05 Consulado de Perú · 06 Consulado de Chile ·
                      07 Consulado de Bolivia · 08 Consulado de Costa Rica · 09 Consulado de Brasil · 10 Consulado de Panamá ·
                      11 Instituto Confucio · 12 Instituto Italiano
+  apoyan/            01 Sunset Strip · 02 Folck · 03 Gobierno de Mendoza · 04 MarioGomez.com.ar
+                     (sumados el 3 de diciembre desde la carpeta de Drive; el logo de Mendoza Film Commission de
+                     esa carpeta reemplazó al que ya estaba en acompanan/)
 
 Ya no están (no figuran en la planilla): Terrazas de los Andes, Áureo Innova, Google Cloud Partner.
 Los archivos salieron de la propia planilla (imágenes en celda), de hasta 800 px de ancho y con transparencia.

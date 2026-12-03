@@ -55,6 +55,8 @@ export const DEFAULT_SETTINGS = {
     { tipo: 'logos', carpeta: 'logos/acompanan', imagenes: [], render: 'imagen', duracion: 8, por_pagina: 10, de_a_uno: false, monocromo: true, letras: '', alt: 'ACOMPAÑAN' },
     { tipo: 'logos', carpeta: 'logos/embajadas', imagenes: [], render: 'imagen', duracion: 8, por_pagina: 8, de_a_uno: false, monocromo: true, letras: '', alt: 'EMBAJADAS' },
     { tipo: 'logos', carpeta: 'logos/media-partner', imagenes: [], render: 'imagen', duracion: 6, por_pagina: 6, de_a_uno: false, monocromo: true, letras: '', alt: 'MEDIA PARTNER' },
+    // sumados en diciembre: Sunset Strip · Folck · Gobierno de Mendoza · MarioGomez.com.ar
+    { tipo: 'logos', carpeta: 'logos/apoyan', imagenes: [], render: 'imagen', duracion: 8, por_pagina: 6, de_a_uno: false, monocromo: true, letras: '', alt: 'APOYAN' },
   ],
   prompt_estetica: '',
   curaduria: '', // texto curatorial en lenguaje normal (guía principal del director de arte)
