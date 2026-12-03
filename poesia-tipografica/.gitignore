@@ -13,3 +13,4 @@ web/.compilado/
 web/charlas-sys/config.php
 web/charlas-sys/datos/*
 !web/charlas-sys/datos/.htaccess
+respaldos/

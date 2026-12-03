@@ -1,0 +1,243 @@
+"""
+Actualiza el programa de la sala (o de una Mac) a la última versión publicada, sin perder nada de lo propio.
+
+Lo abren actualizar_windows.bat / actualizar_mac.command (que bajan la versión nueva y la descomprimen). Hace:
+  1. busca la carpeta del programa (poesia-tipografica, la que tiene server.py y .env);
+  2. guarda una copia de cada archivo que va a reemplazar (respaldos/AAAA-MM-DD_HHMM/);
+  3. copia la versión nueva encima (nunca toca .env, .venv, node_modules, grabaciones ni ajustes);
+  4. si al .env le faltan DIFUSION_URL y DIFUSION_CLAVE (la web en vivo), las toma de charlas-sys-claves.txt
+     (Descargas, Escritorio o Documentos) o las pide;
+  5. suma los logos nuevos a Documentos/Ciclo FLAT/logos/<grupo> si esa carpeta ya tiene logos propios
+     (ésos tienen prioridad sobre los del programa: si no, los nuevos no se verían).
+
+Uso:  python tools/actualizar.py --nueva <carpeta poesia-tipografica descomprimida> [--programa <carpeta actual>] [--si]
+"""
+
+from __future__ import annotations
+
+import argparse
+import filecmp
+import os
+import re
+import shutil
+import sys
+import time
+
+NO_TOCAR_DIRS = {".venv", "node_modules", "dist", "logs", "respaldos", "__pycache__", ".chrome-kiosk", ".chrome-ventana",
+                 ".git", "grabaciones"}
+NO_TOCAR_ARCH = {".env"}
+NO_TOCAR_RUTAS = {os.path.join("web", "charlas-sys", "config.php"), os.path.join("web", "charlas-sys", "datos")}
+LOGO_EXT = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
+URL_SALA = "https://elzorroazul.studio/charlas-sys"
+
+
+def home_dirs() -> list[str]:
+    h = os.path.expanduser("~")
+    out = []
+    for d in ("Desktop", "Escritorio", "Documents", "Documentos", "Downloads", "Descargas", "OneDrive",
+              os.path.join("OneDrive", "Desktop"), os.path.join("OneDrive", "Escritorio"),
+              os.path.join("OneDrive", "Documents"), os.path.join("OneDrive", "Documentos"), ""):
+        p = os.path.join(h, d)
+        if os.path.isdir(p):
+            out.append(p)
+    if sys.platform == "win32":
+        for letra in "CDE":
+            if os.path.isdir(f"{letra}:\\"):
+                out.append(f"{letra}:\\")
+    return out
+
+
+def es_programa(p: str) -> bool:
+    return os.path.isfile(os.path.join(p, "server.py")) and os.path.isdir(os.path.join(p, "src"))
+
+
+def buscar_programas(excluir: str) -> list[str]:
+    """Carpetas del programa instaladas (con server.py), las que tienen .env primero."""
+    vistos, encontrados = set(), []
+    for base in home_dirs():
+        for raiz, dirs, _ in os.walk(base):
+            if raiz[len(base):].count(os.sep) >= 4:
+                dirs[:] = []
+                continue
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in NO_TOCAR_DIRS and d not in ("AppData", "Library", "Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin")]
+            real = os.path.realpath(raiz)
+            if real in vistos or real.startswith(os.path.realpath(excluir)):
+                continue
+            vistos.add(real)
+            if es_programa(raiz):
+                encontrados.append(real)
+                dirs[:] = []
+    encontrados.sort(key=lambda p: (not os.path.isfile(os.path.join(p, ".env")), -os.path.getmtime(p)))
+    return encontrados
+
+
+def no_tocar(rel: str) -> bool:
+    partes = rel.split(os.sep)
+    if any(p in NO_TOCAR_DIRS for p in partes[:-1]) or partes[-1] in NO_TOCAR_ARCH:
+        return True
+    return any(rel == r or rel.startswith(r + os.sep) for r in NO_TOCAR_RUTAS) or partes[-1].startswith("settings.local.json")
+
+
+def copiar_version(nueva: str, prog: str) -> tuple[int, int, str]:
+    sello = time.strftime("%Y-%m-%d_%H%M")
+    resp = os.path.join(prog, "respaldos", sello)
+    nuevos = cambiados = 0
+    for raiz, dirs, archivos in os.walk(nueva):
+        rel_dir = os.path.relpath(raiz, nueva)
+        dirs[:] = [d for d in dirs if not no_tocar(os.path.normpath(os.path.join(rel_dir, d, "x")))]
+        for a in archivos:
+            rel = os.path.normpath(os.path.join(rel_dir, a))
+            if no_tocar(rel):
+                continue
+            src, dst = os.path.join(raiz, a), os.path.join(prog, rel)
+            if os.path.exists(dst):
+                if filecmp.cmp(src, dst, shallow=False):
+                    continue
+                os.makedirs(os.path.dirname(os.path.join(resp, rel)), exist_ok=True)
+                shutil.copy2(dst, os.path.join(resp, rel))
+                cambiados += 1
+            else:
+                nuevos += 1
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+    return nuevos, cambiados, resp
+
+
+def leer_env(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def valor(texto: str, nombre: str) -> str:
+    m = re.search(rf"^\s*{nombre}\s*=\s*(.*?)\s*$", texto, re.M)
+    return m.group(1).strip().strip('"').strip("'") if m else ""
+
+
+def claves_de_archivo() -> tuple[str, str]:
+    for base in home_dirs():
+        for raiz, dirs, archivos in os.walk(base):
+            if raiz[len(base):].count(os.sep) >= 2:
+                dirs[:] = []
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in NO_TOCAR_DIRS and d != "AppData"]
+            for a in archivos:
+                if a.lower().startswith("charlas-sys-claves") and a.lower().endswith(".txt"):
+                    t = leer_env(os.path.join(raiz, a))
+                    if valor(t, "DIFUSION_CLAVE"):
+                        return valor(t, "DIFUSION_URL") or URL_SALA, valor(t, "DIFUSION_CLAVE")
+    return "", ""
+
+
+def asegurar_difusion(prog: str, preguntar: bool) -> str:
+    env = os.path.join(prog, ".env")
+    if not os.path.exists(env) and os.path.exists(os.path.join(prog, ".env.example")):
+        shutil.copyfile(os.path.join(prog, ".env.example"), env)
+    t = leer_env(env)
+    if valor(t, "DIFUSION_URL") and valor(t, "DIFUSION_CLAVE"):
+        return "ya estaba configurada"
+    url, clave = claves_de_archivo()
+    origen = "charlas-sys-claves.txt"
+    if not clave and preguntar:
+        print("\nFalta la clave de la sala para la web en vivo (DIFUSION_CLAVE, está en charlas-sys-claves.txt).")
+        clave = input("Pegala acá y Enter (o Enter solo para dejarlo para después): ").strip()
+        url, origen = URL_SALA, "pegada a mano"
+    if not clave:
+        return "SIN CONFIGURAR (falta DIFUSION_CLAVE): la página va a decir «la sala no está transmitiendo»"
+    lineas = [l for l in t.splitlines() if not re.match(r"\s*(DIFUSION_URL|DIFUSION_CLAVE)\s*=", l)]
+    lineas += ["", "# web en vivo (elzorroazul.studio/charlas-sys): agregado por el actualizador",
+               f"DIFUSION_URL={url or URL_SALA}", f"DIFUSION_CLAVE={clave}"]
+    with open(env, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lineas).strip("\n") + "\n")
+    return f"configurada ({origen})"
+
+
+def carpeta_usuario() -> str:
+    if os.environ.get("FLAT_DIR"):
+        return os.environ["FLAT_DIR"]
+    docs = os.path.join(os.path.expanduser("~"), "Documents")
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class GUID(ctypes.Structure):
+                _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+            fid = GUID(0xFDD39AD0, 0x238F, 0x46AF, (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7))
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0 and out.value:
+                docs = out.value
+        except Exception:  # noqa: BLE001
+            pass
+    return os.path.join(docs, "Ciclo FLAT")
+
+
+def sumar_logos(prog: str) -> list[str]:
+    """Los logos propios (Documentos/Ciclo FLAT/logos/<grupo>) ganan a los del programa: se suman los que faltan."""
+    hechos = []
+    origen, destino = os.path.join(prog, "logos"), os.path.join(carpeta_usuario(), "logos")
+    if not os.path.isdir(origen) or not os.path.isdir(destino):
+        return hechos
+    def nombre(f: str) -> str:
+        return re.sub(r"^\d+[a-z]?-", "", os.path.splitext(f.lower())[0])
+    for grupo in sorted(os.listdir(origen)):
+        g_src, g_dst = os.path.join(origen, grupo), os.path.join(destino, grupo)
+        if not os.path.isdir(g_src) or not os.path.isdir(g_dst):
+            continue
+        propios = [f for f in os.listdir(g_dst) if os.path.splitext(f)[1].lower() in LOGO_EXT]
+        if not propios:
+            continue  # carpeta vacía: el programa usa los suyos
+        tiene = {nombre(f) for f in propios}
+        for f in sorted(os.listdir(g_src)):
+            if os.path.splitext(f)[1].lower() in LOGO_EXT and nombre(f) not in tiene:
+                shutil.copy2(os.path.join(g_src, f), os.path.join(g_dst, f))
+                hechos.append(f"{grupo}/{f}")
+    return hechos
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--nueva", required=True, help="carpeta poesia-tipografica de la versión nueva (descomprimida)")
+    ap.add_argument("--programa", default="", help="carpeta del programa a actualizar (si no, se busca)")
+    ap.add_argument("--si", action="store_true", help="no preguntar nada")
+    a = ap.parse_args()
+    nueva = os.path.realpath(a.nueva)
+    if not es_programa(nueva):
+        print(f"✗ {nueva} no parece la versión nueva del programa")
+        return 1
+    if a.programa:
+        prog = os.path.realpath(a.programa)
+        if not es_programa(prog):
+            print(f"✗ {prog} no es la carpeta del programa (no tiene server.py)")
+            return 1
+    else:
+        print("Buscando el programa en esta compu…")
+        cands = buscar_programas(excluir=os.path.dirname(nueva))
+        if not cands:
+            print("✗ No encontré la carpeta del programa (poesia-tipografica, con server.py).")
+            print("  Copiá actualizar_windows.bat / actualizar_mac.command DENTRO de esa carpeta y abrilo desde ahí.")
+            return 1
+        prog = cands[0]
+        if len(cands) > 1:
+            print("  Hay varias copias; actualizo la que tiene .env y se usó último:")
+            for c in cands:
+                print(("   → " if c == prog else "     ") + c)
+    print(f"\nPrograma: {prog}")
+    nuevos, cambiados, resp = copiar_version(nueva, prog)
+    print(f"✓ Versión nueva copiada: {cambiados} archivo(s) actualizados, {nuevos} nuevos"
+          + (f" (los anteriores quedaron en {resp})" if cambiados else ""))
+    print(f"✓ .env, ajustes, grabaciones y dependencias: sin tocar")
+    print(f"{'✓' if 'SIN' not in (d := asegurar_difusion(prog, not a.si)) else '✗'} Web en vivo: {d}")
+    logos = sumar_logos(prog)
+    if logos:
+        print(f"✓ Logos nuevos sumados a {os.path.join(carpeta_usuario(), 'logos')}: " + ", ".join(logos))
+    print("\nListo. Cerrá el show si está abierto y volvé a abrirlo con el ícono de siempre")
+    print("(start_instalacion…bat / start_mac.command): al arrancar compila la versión nueva solo.")
+    print("En el panel C, «Web en vivo (página)» tiene que decir «publicando ✓».")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

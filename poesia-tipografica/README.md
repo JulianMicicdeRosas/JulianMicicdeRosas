@@ -799,3 +799,12 @@ de la biblioteca indicada en `figura`. Si el LLM no responde, `server.py` usa un
   limitada. Las físicas se funden por pesos, y una turbulencia curl transitoria acompaña cada cambio de figura.
 - **Reciclaje**: las letras dormidas no cuestan nada (fuera del clip en el shader, sin física). La densidad visible
   crece con el poema; al reaparecer, cada letra toma su glifo del texto recién leído.
+
+## Actualizar la sala (o la Mac) sin Git
+
+Doble clic en `actualizar_windows.bat` (o `actualizar_mac.command`). Se puede bajar suelto desde
+https://raw.githubusercontent.com/JulianMicicdeRosas/JulianMicicdeRosas/charlas-flat/poesia-tipografica/actualizar_windows.bat
+(clic derecho → «Guardar como…»): si no está dentro de la carpeta del programa, la busca. Baja la última versión,
+la copia encima sin tocar `.env`, ajustes, grabaciones ni dependencias (lo reemplazado queda en `respaldos/`),
+agrega `DIFUSION_URL`/`DIFUSION_CLAVE` al `.env` desde `charlas-sys-claves.txt` si faltan, y suma los logos
+nuevos a `Documentos/Ciclo FLAT/logos/<grupo>`. Después: cerrar el show y volver a abrirlo.
