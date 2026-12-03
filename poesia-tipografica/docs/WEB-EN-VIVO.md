@@ -23,43 +23,90 @@ en Python que toma el micrófono. Entonces el programa se queda en la sala y le 
 
 ## Puesta en marcha (una sola vez)
 
-### 1. Subir la carpeta
-
-Subir **`poesia-tipografica/web/charlas-sys/`** entera a la raíz del sitio (donde están `wp-admin` y `wp-content`),
-con ese mismo nombre. Se puede con el administrador de archivos del hosting o por FTP. Queda en
-`https://www.elzorroazul.studio/charlas-sys`.
-
-Dentro de `datos/` hay un archivo que empieza con punto (`.htaccess`). Algunos programas lo ocultan: activar «mostrar
-archivos ocultos» y comprobar que se haya subido.
-
-### 2. Elegir las claves, en el servidor
-
-En la carpeta subida, copiar `config.ejemplo.php` como **`config.php`** y editarlo:
-
-```php
-$CLAVE_EMISOR = 'una-clave-larga-y-dificil';   // la usa la PC de la sala; no se comparte
-$CLAVE_ESPECTADOR = 'la-que-compartis';        // la escribe quien entra a mirar
-```
-
-Mientras digan `CAMBIAR`, la página avisa que falta configurar y no muestra nada.
-
-### 3. Decirle al programa de la sala dónde publicar
-
-En el `.env` del programa (en la PC de la sala):
+La página se publica como cualquier otra de elzorroazul.studio, siguiendo «Cómo subir páginas a las tres webs»:
+va en **su propia carpeta** dentro del proyecto **FLAT - Desarrollos** (repositorio privado
+`JulianMicicdeRosas/FLAT-Desarrollos`) y GitHub la sube sola al hosting. No hace falta entrar a Namecheap.
 
 ```
-DIFUSION_URL=https://www.elzorroazul.studio/charlas-sys
-DIFUSION_CLAVE=una-clave-larga-y-dificil
+FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys/index.html   →   https://elzorroazul.studio/charlas-sys/
 ```
+
+### 1. Elegir las claves (en la PC de la sala)
+
+En la carpeta del programa:
+
+```
+npm run web:claves
+```
+
+Pregunta **la contraseña de quien mira** (la que vas a compartir) y hace dos cosas:
+
+- arma `web/charlas-sys/config.php` con las **huellas** de las dos claves. Con una huella no se puede entrar ni
+  publicar: por eso este archivo sí puede ir a GitHub, que no admite contraseñas escritas;
+- anota en el `.env` del programa `DIFUSION_URL` y `DIFUSION_CLAVE` (la clave de la sala, que se genera sola y no
+  hay que conocer ni compartir).
+
+Si lo corrés en otra computadora (por ejemplo la Mac del proyecto), agregá `-- --sin-env`: muestra las dos líneas
+para copiar en el `.env` de la PC de la sala. La clave de la sala no se manda por chat ni por mail.
+
+### 2. Copiar la carpeta al proyecto del sitio
+
+Copiar **`poesia-tipografica/web/charlas-sys/`** entera (con el `config.php` recién armado) a
+`FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys/`. O armarla directo ahí:
+
+```
+npm run web -- --destino "RUTA/FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys"
+npm run web:claves -- --destino "RUTA/FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys"
+```
+
+Va con todo: `index.html`, `api.php`, `config.php`, `assets/`, `logos/`, `loop/` y `datos/` (adentro hay un archivo
+que empieza con punto, `.htaccess`; si no llega al servidor, el relé lo repone solo).
+
+### 3. Publicar por GitHub (Forma A de la guía)
+
+En la terminal, dentro de `FLAT - Desarrollos`:
+
+```bash
+git pull
+git add "web/elzorroazul.studio/charlas-sys"
+git commit -m "elzorroazul.studio: nueva página charlas-sys (show en vivo)"
+git push
+```
+
+Sin terminal: en github.com → `web/elzorroazul.studio/` → «Add file» → «Upload files», arrastrar la carpeta
+`charlas-sys` y confirmar en la rama principal. En la pestaña **Actions** corre «Publicar en Namecheap»; con el tilde
+verde la página ya está en línea.
+
+### 4. Comprobar
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://elzorroazul.studio/charlas-sys/
+curl -s -X POST 'https://elzorroazul.studio/charlas-sys/api.php?a=estado' -d '{}'
+```
+
+La primera tiene que dar **200**; la segunda, `{"configurado":true,"en_vivo":false}`. Si dice
+`"configurado":false`, no se publicó `config.php`. Si la página da 404, la carpeta no quedó dentro de
+`web/elzorroazul.studio/` o falta `index.html` (ver «Si algo falla» en la guía).
+
+### 5. Arrancar la sala y compartir
 
 Arrancar el programa como siempre. En su ventana tiene que aparecer **«Difusión en vivo: publicando»**. Si dice
 «sin conexión con la página», al lado está el motivo (clave incorrecta, dirección mal escrita, sin internet). Si el
 sitio no responde, el show de la sala sigue igual y vuelve a intentar solo.
 
-### 4. Compartir
+Pasarle a quien va a mirar la dirección `https://elzorroazul.studio/charlas-sys/` y la contraseña. Se pide una vez
+por pestaña y dura 12 horas.
 
-Pasarle a quien va a mirar la dirección y la contraseña del espectador. La contraseña se pide una vez por pestaña y
-dura 12 horas.
+### Cambiar la contraseña de quien mira
+
+`npm run web:claves` otra vez (la clave de la sala se conserva), y publicar de nuevo **sólo** `config.php`. Quien ya
+había entrado sigue adentro hasta que venza su pase (12 horas). Para cambiar también la de la sala: `-- --nueva`.
+
+### Si no se puede usar GitHub
+
+Formas C y D de la guía (SFTP desde la Mac del proyecto, o el administrador de archivos de cPanel): la carpeta va en
+`public_html/charlas-sys/`. Es la única situación en la que `config.php` podría escribirse a mano con las claves tal
+cual (ver `config.ejemplo.php`); en ese caso **no** subirlo a GitHub.
 
 ## Lo que ve el espectador
 
@@ -76,7 +123,8 @@ dura 12 horas.
 ## Logos
 
 La página usa los de su carpeta `logos/<grupo>/` en el hosting (los mismos que trae el programa, más el de FLAT).
-Para sumar o sacar uno alcanza con subir o borrar el archivo ahí; no hay que tocar nada más.
+Para sumar uno alcanza con agregar el archivo ahí y publicar. Para sacar uno ya publicado hay que borrarlo en el
+hosting (la publicación por GitHub nunca borra): pedírselo a Julián.
 
 Si en la sala cambiaste logos en `Documentos/Ciclo FLAT/logos`, la página no se entera sola. Para llevarlos:
 
@@ -84,12 +132,15 @@ Si en la sala cambiaste logos en `Documentos/Ciclo FLAT/logos`, la página no se
 npm run web -- --logos "C:\Users\TU-USUARIO\Documents\Ciclo FLAT\logos"
 ```
 
-y volver a subir la carpeta `web/charlas-sys/logos/`.
+y volver a publicar la carpeta `charlas-sys/logos/`.
 
 ## Actualizar la página
 
-Cuando cambie el programa: `npm run web` (vuelve a armar `web/charlas-sys/`) y subir de nuevo `index.html`,
-`assets/`, `api.php` y, si cambiaron, `logos/` y `loop/`. **No borrar `config.php` ni `datos/` del servidor.**
+Cuando cambie el programa: `npm run web` (vuelve a armar `web/charlas-sys/`; no toca `config.php` ni `datos/`),
+copiar la carpeta de nuevo a `FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys/` y publicar con
+`git add` + `git commit` + `git push`. GitHub sube sólo lo que cambió, guarda copia de lo que reemplaza y **nunca
+borra**: los archivos viejos de `assets/` quedan en el servidor sin molestar. Si después de publicar se ve la versión
+anterior, es la caché: abrir con `?v=2` al final o recargar con Ctrl+F5.
 
 ## Probarlo sin el hosting
 
@@ -102,14 +153,19 @@ Para mirar a mano desde la misma red sin subir nada: en la carpeta `web/`, `php 
 ## Seguridad y privacidad
 
 - La página muestra en internet lo que dicen los disertantes. Compartir la contraseña sólo con quien corresponda y
-  cambiarla (en `config.php`) después de cada función si hace falta.
+  cambiarla (`npm run web:claves` y publicar `config.php`) después de cada función si hace falta.
 - Los datos que guarda el relé (los últimos eventos del show) están en `datos/`. Nadie los puede leer desde la web:
   cada archivo lleva una traba propia y la carpeta, un `.htaccess`. Se recortan solos: quedan los últimos 400 eventos.
-- La clave del emisor permite publicar en la página. Si se filtra, cambiarla en `config.php` y en el `.env`.
+- La clave de la sala permite publicar en la página. Vive sólo en el `.env` de la PC de la sala; en GitHub y en el
+  servidor está su huella, que no sirve para publicar. Si se filtra: `npm run web:claves -- --nueva` y publicar
+  `config.php`.
+- La huella de la contraseña de quien mira queda en el repositorio privado. Quien tenga acceso a ese repositorio
+  podría probar contraseñas contra la huella sin pasar por la página: elegir una que no sea obvia.
 - Para dejar de transmitir sin tocar el sitio: borrar `DIFUSION_URL` del `.env`, o arrancar con `--no-difusion`.
 
 ## Qué no se probó
 
-Todo esto se probó con un servidor PHP local, no en el hosting real: falta comprobar ahí que la carpeta se sirva
-bien (WordPress no debería meterse con una carpeta que existe) y que `datos/` se pueda escribir. Si la página queda
+Todo esto se probó con un servidor PHP local, no en el hosting real ni con la publicación por GitHub: falta
+comprobar ahí que «Publicar en Namecheap» acepte la carpeta (trae archivos `.php` y un `.htaccess` dentro de
+`datos/`), que la carpeta se sirva bien y que `datos/` se pueda escribir. Si la página queda
 en «Sin conexión con la página», mirar los permisos de escritura de `charlas-sys/datos/`.

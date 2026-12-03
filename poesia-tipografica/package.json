@@ -12,6 +12,7 @@
     "e2e": "node tests/e2e/correr.cjs",
     "test": "python tests/test_server.py",
     "web": "node tools/armar_web.mjs",
+    "web:claves": "node tools/claves_web.mjs",
     "e2e:web": "node tests/e2e/web.cjs"
   },
   "dependencies": {

@@ -17,7 +17,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = path.join(__dirname, 'salida-web');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'flat-web-'));
 const SITIO = path.join(TMP, 'sitio');
-const CLAVE_EMISOR = 'emisor-de-prueba-123', CLAVE_VER = 'zorro-azul';
+const CLAVE_VER = 'zorro-azul';
+let CLAVE_EMISOR = ''; // la genera «npm run web:claves», como en la puesta en marcha real
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -88,7 +89,13 @@ const must = (cond, msg) => {
   console.log('Preparando (carpeta temporal:', TMP + ')');
   // el «hosting»: una copia de la carpeta que se sube, con sus claves
   fs.cpSync(path.join(ROOT, 'web', 'charlas-sys'), path.join(SITIO, 'charlas-sys'), { recursive: true });
-  fs.writeFileSync(path.join(SITIO, 'charlas-sys', 'config.php'), `<?php\n$CLAVE_EMISOR = '${CLAVE_EMISOR}';\n$CLAVE_ESPECTADOR = '${CLAVE_VER}';\n`);
+  // las claves se eligen con la herramienta: en el «hosting» quedan sólo las huellas, y la de la sala en un .env
+  const clavesEnv = path.join(TMP, 'claves.env');
+  const claves = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'claves_web.mjs'), '--ver', CLAVE_VER, '--destino', path.join(SITIO, 'charlas-sys'), '--env', clavesEnv, '--url', 'http://127.0.0.1:8088/charlas-sys']);
+  must(claves.status === 0, `«web:claves» falló: ${claves.stderr}`);
+  CLAVE_EMISOR = (fs.readFileSync(clavesEnv, 'utf8').match(/^DIFUSION_CLAVE=(\S+)$/m) || [])[1] || '';
+  const config = fs.readFileSync(path.join(SITIO, 'charlas-sys', 'config.php'), 'utf8');
+  must(CLAVE_EMISOR.length >= 24 && !config.includes(CLAVE_EMISOR) && !config.includes(CLAVE_VER), 'config.php tiene que traer sólo huellas, no las claves');
   const wav = path.join(TMP, 'voz.wav');
   must(spawnSync(PY, [path.join(__dirname, 'voz_sintetica.py'), wav, '240']).status === 0, 'no pude generar la voz sintética');
   const envFile = path.join(TMP, 'prueba.env');
@@ -250,6 +257,31 @@ const must = (cond, msg) => {
     const eventos = fs.readFileSync(path.join(SITIO, 'charlas-sys', 'datos', 'eventos.php'), 'utf8').split('\n').length;
     must(eventos > 20, `el relé guardó sólo ${eventos} líneas`);
     return `${out.length} archivos protegidos · ${eventos} eventos guardados`;
+  });
+
+  await check('claves: con otra no se publica ni se entra; un config.php escrito a mano sigue valiendo', async () => {
+    const api = 'http://127.0.0.1:8088/charlas-sys/api.php';
+    const post = (a, body, headers = {}) =>
+      fetch(`${api}?a=${a}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => ({})) }));
+    must((await post('pub', { eventos: [] }, { 'X-Clave-Emisor': 'otra-clave-cualquiera-123' })).s === 403, 'se pudo publicar con una clave que no es la de la sala');
+    must((await post('pub', { eventos: [] }, { 'X-Clave-Emisor': CLAVE_EMISOR })).s === 200, 'la clave de la sala no publica');
+    must((await post('entrar', { clave: CLAVE_VER + 'x' })).s === 403, 'se pudo entrar con otra contraseña');
+    // la segunda llave de datos/ se repone sola si no llegó al servidor
+    const ht = path.join(SITIO, 'charlas-sys', 'datos', '.htaccess');
+    fs.rmSync(ht, { force: true });
+    await post('estado', {});
+    must(fs.existsSync(ht), 'datos/.htaccess no se repuso');
+    // config.php escrito a mano en el servidor (claves tal cual): sigue funcionando
+    const cfg = path.join(SITIO, 'charlas-sys', 'config.php');
+    fs.writeFileSync(cfg, "<?php\n$CLAVE_EMISOR = 'escrita-a-mano-123';\n$CLAVE_ESPECTADOR = 'a-mano';\n");
+    await sleep(2600); // el PHP guarda el archivo compilado unos segundos antes de volver a leerlo
+    must((await post('entrar', { clave: 'a-mano' })).j.pase, 'con las claves escritas a mano no se pudo entrar');
+    must((await post('entrar', { clave: CLAVE_VER })).s === 403, 'la contraseña anterior siguió valiendo');
+    must((await post('pub', { eventos: [] }, { 'X-Clave-Emisor': 'escrita-a-mano-123' })).s === 200, 'con la clave escrita a mano no se pudo publicar');
+    fs.writeFileSync(cfg, "<?php\n$CLAVE_EMISOR = 'CAMBIAR-por-una-clave-larga';\n$CLAVE_ESPECTADOR = 'CAMBIAR';\n");
+    await sleep(2600);
+    must((await post('estado', {})).j.configurado === false, 'con el ejemplo sin cambiar tiene que avisar que falta configurar');
+    return 'huellas y claves escritas a mano · otra clave: rechazada · sin configurar: avisa';
   });
 
   await browser.close();

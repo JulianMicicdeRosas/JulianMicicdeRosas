@@ -33,11 +33,40 @@ function salir($codigo, $datos) {
     exit;
 }
 
+// config.php trae las dos claves de una de dos formas:
+//   · como huellas (HASH_…): las arma «npm run web:claves». No sirven para entrar ni para publicar, así que el
+//     archivo puede ir en el repositorio privado que publica el sitio.
+//   · escritas tal cual (CLAVE_…): sólo si el archivo se crea a mano en el servidor y no se sube a ningún repositorio.
 $CLAVE_EMISOR = '';
 $CLAVE_ESPECTADOR = '';
+$HASH_EMISOR = '';
+$HASH_ESPECTADOR = '';
 if (is_file(__DIR__ . '/config.php')) require __DIR__ . '/config.php';
-$sinConfigurar = strlen($CLAVE_EMISOR) < 8 || strlen($CLAVE_ESPECTADOR) < 4
-    || stripos($CLAVE_EMISOR, 'CAMBIAR') !== false || stripos($CLAVE_ESPECTADOR, 'CAMBIAR') !== false;
+
+function clara_valida($clave, $minimo) {
+    return strlen($clave) >= $minimo && stripos($clave, 'CAMBIAR') === false;
+}
+
+/** ¿La clave recibida es la configurada? Huella «sha256:hex» o «pbkdf2:vueltas:sal:hex»; si no hay, la escrita. */
+function clave_ok($recibida, $clara, $huella, $minimo) {
+    $recibida = (string) $recibida;
+    $p = explode(':', (string) $huella);
+    if ($p[0] === 'sha256' && count($p) === 2 && strlen($p[1]) === 64) {
+        return hash_equals(strtolower($p[1]), hash('sha256', $recibida));
+    }
+    if ($p[0] === 'pbkdf2' && count($p) === 4 && ctype_digit($p[1]) && ctype_xdigit($p[2]) && strlen($p[3]) === 64) {
+        $vueltas = min(1000000, max(1000, (int) $p[1]));
+        return hash_equals(strtolower($p[3]), hash_pbkdf2('sha256', $recibida, hex2bin($p[2]), $vueltas, 64));
+    }
+    return clara_valida($clara, $minimo) && hash_equals($clara, $recibida);
+}
+
+function huella_valida($h) {
+    return (bool) preg_match('/^(sha256:[0-9a-f]{64}|pbkdf2:\d+:([0-9a-f]{2})+:[0-9a-f]{64})$/i', (string) $h);
+}
+
+$sinConfigurar = !(huella_valida($HASH_EMISOR) || clara_valida($CLAVE_EMISOR, 8))
+    || !(huella_valida($HASH_ESPECTADOR) || clara_valida($CLAVE_ESPECTADOR, 4));
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') salir(405, ['error' => 'sólo POST']);
 $a = $_GET['a'] ?? '';
@@ -45,6 +74,8 @@ $crudo = file_get_contents('php://input');
 $cuerpo = json_decode($crudo ?: '{}', true);
 if (!is_array($cuerpo)) salir(400, ['error' => 'JSON inválido']);
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
+// segunda llave de la carpeta de datos (la primera es la traba de cada archivo); se repone si no llegó al servidor
+if (is_dir($DIR) && !is_file($DIR . '/.htaccess')) @file_put_contents($DIR . '/.htaccess', "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
 
 function leer_foto($f, $guarda) {
     if (!is_file($f)) return ['n' => 0, 't' => 0, 'ajustes' => null, 'escena' => null];
@@ -86,12 +117,12 @@ if ($a === 'estado') {
     $foto = leer_foto($F_FOTO, $GUARDA);
     salir(200, ['configurado' => !$sinConfigurar, 'en_vivo' => !$sinConfigurar && time() - (int) $foto['t'] <= VIVO_S]);
 }
-if ($sinConfigurar) salir(503, ['error' => 'falta configurar: editar config.php en el servidor y elegir las dos claves']);
+if ($sinConfigurar) salir(503, ['error' => 'falta configurar: armar config.php con «npm run web:claves» y publicarlo con la página']);
 
 // ── la sala publica ──────────────────────────────────────────────────────────
 if ($a === 'pub') {
     $clave = $_SERVER['HTTP_X_CLAVE_EMISOR'] ?? '';
-    if (!hash_equals($CLAVE_EMISOR, $clave)) {
+    if (!clave_ok($clave, $CLAVE_EMISOR, $HASH_EMISOR, 8)) {
         usleep(600000);
         salir(403, ['error' => 'clave del emisor incorrecta']);
     }
@@ -130,7 +161,7 @@ if ($a === 'pub') {
 // ── el espectador entra ──────────────────────────────────────────────────────
 $secreto = secreto($F_SECRETO, $GUARDA);
 if ($a === 'entrar') {
-    if (!hash_equals($CLAVE_ESPECTADOR, (string) ($cuerpo['clave'] ?? ''))) {
+    if (!clave_ok($cuerpo['clave'] ?? '', $CLAVE_ESPECTADOR, $HASH_ESPECTADOR, 4)) {
         sleep(1);  // frena a quien prueba claves
         salir(403, ['error' => 'contraseña incorrecta']);
     }

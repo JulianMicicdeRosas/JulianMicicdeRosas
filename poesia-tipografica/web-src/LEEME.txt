@@ -1,22 +1,24 @@
 charlas-sys · el show en vivo por internet
 ==========================================
 
-Esta carpeta se sube ENTERA a la raíz del sitio (donde están wp-admin, wp-content…), con el nombre charlas-sys.
-Queda en  https://www.elzorroazul.studio/charlas-sys
+Esta carpeta se publica ENTERA como una página más de elzorroazul.studio (guía «Cómo subir páginas a las tres webs»):
 
-Antes de usarla, en el servidor:
-  1. Copiar  config.ejemplo.php  como  config.php  (en esta misma carpeta).
-  2. Abrir config.php y elegir las dos claves: la del emisor (la PC de la sala) y la del espectador (la que se
-     comparte con quien va a mirar).
+  FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys/   →   https://elzorroazul.studio/charlas-sys/
 
-En la PC de la sala, en el archivo .env del programa:
-  DIFUSION_URL=https://www.elzorroazul.studio/charlas-sys
-  DIFUSION_CLAVE=la misma clave del emisor que en config.php
+  1. En la carpeta del programa (mejor en la PC de la sala):   npm run web:claves
+     Pregunta la contraseña de quien mira y arma config.php en esta carpeta. Trae sólo las HUELLAS de las claves
+     (con una huella no se puede entrar ni publicar), así que se sube a GitHub con el resto. También anota en el
+     .env del programa DIFUSION_URL y DIFUSION_CLAVE.
+  2. Copiar esta carpeta a  web/elzorroazul.studio/charlas-sys/  del proyecto «FLAT - Desarrollos».
+  3. git add + git commit + git push (o «Upload files» en github.com). GitHub la publica sola en uno o dos minutos.
+  4. Comprobar:  https://elzorroazul.studio/charlas-sys/  tiene que abrir y pedir la contraseña.
 
-Ojo al subir: dentro de datos/ hay un archivo que empieza con punto (.htaccess). Algunos programas de FTP y
-administradores de archivos los ocultan: activar «mostrar archivos ocultos» y comprobar que se haya subido. (Si no
-se sube, igual nadie puede leer los datos desde la web: cada archivo lleva su propia traba. Es una segunda llave.)
+No lleva contraseñas escritas en ningún archivo. Nunca poner las claves tal cual en un config.php que vaya a GitHub.
 
-Logos: los de la carpeta logos/<grupo>/. Para sumar o sacar uno alcanza con subir o borrar el archivo ahí.
+Dentro de datos/ hay un archivo que empieza con punto (.htaccess). Si no llega al servidor, el relé lo repone solo;
+igual nadie puede leer los datos desde la web: cada archivo lleva su propia traba.
+
+Logos: los de la carpeta logos/<grupo>/. Para sumar o sacar uno alcanza con agregar o quitar el archivo ahí.
+(GitHub nunca borra del servidor: para sacar un logo ya publicado hay que borrarlo en el hosting.)
 
 Paso a paso completo: docs/WEB-EN-VIVO.md en el repositorio del programa.

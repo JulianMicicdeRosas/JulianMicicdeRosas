@@ -454,13 +454,15 @@ Para un video fijo, grabar la pantalla durante la re-proyección (OBS).
 
 ## El show en vivo por internet
 
-Para que alguien lo vea desde otra computadora: la carpeta **`web/charlas-sys/`** se sube al hosting (pensada para
-`https://www.elzorroazul.studio/charlas-sys`) y el programa de la sala le publica lo que pasa. Quien entra con la
+Para que alguien lo vea desde otra computadora: la carpeta **`web/charlas-sys/`** se publica como una página más del sitio
+(`https://elzorroazul.studio/charlas-sys/`, por GitHub, desde el proyecto «FLAT - Desarrollos») y el programa de la sala le publica lo que pasa. Quien entra con la
 contraseña ve lo mismo que la pared, con cerca de un segundo de demora, y sólo mira. Paso a paso, claves y qué viaja:
 **[`docs/WEB-EN-VIVO.md`](docs/WEB-EN-VIVO.md)**.
 
-- En la sala: `DIFUSION_URL` y `DIFUSION_CLAVE` en `.env`. Sin ellas no se publica nada.
-- `npm run web` vuelve a armar la carpeta (`--logos <carpeta>` para llevar los logos de la sala).
+- `npm run web:claves` elige las claves: arma `config.php` sólo con sus huellas (se puede subir a GitHub) y anota
+  `DIFUSION_URL` y `DIFUSION_CLAVE` en el `.env` de la sala. Sin esas dos líneas no se publica nada.
+- `npm run web` vuelve a armar la carpeta (`--logos <carpeta>` para llevar los logos de la sala; `--destino <carpeta>`
+  para armarla directo en `web/elzorroazul.studio/charlas-sys/` del proyecto del sitio).
 - `?ver=1&rele=<dirección del api.php>` abre el modo espectador desde la página común (para probar).
 
 ## Pruebas

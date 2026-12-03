@@ -4,6 +4,8 @@
 //
 //    npm run web                      (desde poesia-tipografica/)
 //    npm run web -- --logos "C:\Users\…\Documents\Ciclo FLAT\logos"    (usar los logos de la sala)
+//    npm run web -- --destino "…/FLAT - Desarrollos/web/elzorroazul.studio/charlas-sys"
+//                                     (armarla directo en el proyecto que publica el sitio)
 //
 //  Qué hace: compila la página en modo espectador (rutas relativas: funciona en cualquier carpeta del sitio), y le
 //  suma el relé (api.php), el ejemplo de configuración, la carpeta de datos protegida y los logos.
@@ -15,13 +17,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'web', 'charlas-sys');
+const OUT_PROPIA = path.join(ROOT, 'web', 'charlas-sys');
 const TMP = path.join(ROOT, 'web', '.compilado');
 const SRC = path.join(ROOT, 'web-src');
 const arg = (name) => {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : '';
 };
+
+const OUT = arg('--destino') ? path.resolve(arg('--destino')) : OUT_PROPIA;
 
 // 1. compilar en modo espectador
 fs.rmSync(TMP, { recursive: true, force: true });
@@ -70,4 +74,5 @@ copyLogos(path.join(SRC, 'logos'));
 copyLogos(arg('--logos'));
 
 const grupos = fs.readdirSync(logosOut).map((g) => `${g} (${fs.readdirSync(path.join(logosOut, g)).length})`);
-console.log(`\nListo: ${path.relative(process.cwd(), OUT)}\n  logos: ${grupos.join(' · ')}\n  Subir la carpeta charlas-sys entera a la raíz del sitio y seguir docs/WEB-EN-VIVO.md`);
+const falta = fs.existsSync(path.join(OUT, 'config.php')) ? '' : '\n  Falta elegir las claves: npm run web:claves' + (OUT === OUT_PROPIA ? '' : ` -- --destino "${OUT}"`);
+console.log(`\nListo: ${path.relative(process.cwd(), OUT) || OUT}\n  logos: ${grupos.join(' · ')}${falta}\n  Para publicarla: docs/WEB-EN-VIVO.md (va en web/elzorroazul.studio/charlas-sys/ del proyecto «FLAT - Desarrollos»)`);
