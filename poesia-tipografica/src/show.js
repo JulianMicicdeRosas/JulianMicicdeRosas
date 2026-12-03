@@ -164,21 +164,39 @@ export class Show {
     this.stage = new LogoStage(); // logos con transición glitch
     this.titleStage = new LogoStage(); // título del loop en sólido (tipografía de FLAT); se desarma en letras
     this.solidText = '';
-    // logo de FLAT fijo abajo a la derecha (tecla 0)
+    this.placaStage = new LogoStage(); // placa (imagen) de cada tecla de artista: se arma con letras y se desarma
+    this.placaText = '';
+    // tecla 0: logo de FLAT abajo a la izquierda y carrusel de logos abajo a la derecha
     this.corner = document.createElement('div');
     this.corner.id = 'corner';
     this.cornerImg = document.createElement('img');
     this.corner.appendChild(this.cornerImg);
     document.body.appendChild(this.corner);
+    this.sponsors = document.createElement('div');
+    this.sponsors.id = 'sponsors';
+    this.sponsors.innerHTML = '<div class="sp-box"><span class="sp-title">Esto es posible gracias a</span><div class="sp-stage"><img alt=""><span class="sp-role"></span></div><div class="sp-bar"><i></i></div></div>';
+    document.body.appendChild(this.sponsors);
+    this.spItems = null; // [{src, rol, color, ms}] (se arma la primera vez)
+    this.spIdx = -1;
+    this.spTimer = 0;
   }
 
-  /** Logo de FLAT abajo a la derecha (tecla 0); las palabras sueltas no se ponen encima. */
-  async _showCorner() {
+  /** Zonas sin palabras sueltas (fracción del cuadro, desde abajo): el logo de FLAT y el carrusel. */
+  _reserveCorners(ar = 2.5) {
     const f = this.field;
-    const W = 0.14, M = 0.03; // ancho y margen, como fracción de la pared de frente
     const fx0 = f.focus.x0 / f.W + 0.5, fw = f.focus.w / f.W; // la pared de frente, en fracción del cuadro
-    const place = (ar) => (f.reservedFrac = [{ x0: fx0 + fw * (1 - M - W - 0.02), x1: fx0 + fw, y0: 0, y1: M + (W * (f.focus.w / f.H)) / Math.max(0.3, ar) + 0.02 }]);
-    place(2.5);
+    const wallAr = f.focus.w / f.H;
+    const LW = 0.12, SW = 0.16, SH = 0.3, M = 0.03, B = 0.04, aire = 0.02; // como en el CSS de #corner y #sponsors
+    f.reservedFrac = [
+      { x0: fx0, x1: fx0 + fw * (M + LW + aire), y0: 0, y1: B + (LW * wallAr) / Math.max(0.3, ar) + aire * 2 },
+      { x0: fx0 + fw * (1 - M - SW - aire), x1: fx0 + fw, y0: 0, y1: B + SH + aire * 2 },
+    ];
+  }
+
+  /** Tecla 0: logo de FLAT abajo a la izquierda y carrusel de logos abajo a la derecha; entran armándose. */
+  async _showCorner(delay = 0) {
+    this._reserveCorners(this.cornerAr || 2.5);
+    const tok = (this.cornerTok = (this.cornerTok || 0) + 1);
     if (!this.cornerSrc) {
       try {
         const step = this._loopSteps().find((st) => st.tipo === 'logos' && /flat/i.test(st.carpeta || '')) || { carpeta: 'logos/flat' };
@@ -192,17 +210,108 @@ export class Show {
         console.warn('[corner]', e.message);
       }
     }
-    if (this.state !== 'perform' || this.mode !== 'pocas') return;
+    const still = () => tok === this.cornerTok && this.state === 'perform' && this.mode === 'pocas';
+    if (!still()) return;
+    this._reserveCorners(this.cornerAr || 2.5);
+    if (delay > 0) await new Promise((r) => later(r, delay));
+    if (!still()) return;
     if (this.cornerSrc) {
       this.cornerImg.src = this.cornerSrc;
-      place(this.cornerAr || 2.5);
+      this.corner.classList.remove('off');
       this.corner.classList.add('on');
     }
+    this._startSponsors(tok, still);
   }
 
   _hideCorner() {
-    this.corner.classList.remove('on');
+    this.cornerTok = (this.cornerTok || 0) + 1;
+    for (const el of [this.corner, this.sponsors]) {
+      if (el.classList.contains('on')) {
+        el.classList.remove('on');
+        el.classList.add('off'); // se desarma
+      }
+    }
+    cancel(this.spTimer);
+    this.spTimer = 0;
     this.field.reservedFrac = [];
+  }
+
+  /** Los logos de todos los grupos del loop (menos FLAT), en orden, con su rol: como en flatfestival.org. */
+  async _sponsorItems() {
+    if (this.spItems) return this.spItems;
+    const acento = this.settings.marca?.acento || '#ccff00';
+    const colores = [[/socio/i, '#9999ff'], [/patrocin/i, '#ff9898'], [/organiza/i, acento]];
+    const items = [];
+    let falta = false;
+    for (const st of this._loopSteps()) {
+      if (st.tipo !== 'logos' || /flat|vertice/i.test(st.carpeta || '')) continue;
+      let srcs = [];
+      try {
+        srcs = this.fetchLogos ? await this.fetchLogos(st.carpeta) : [];
+      } catch {
+        falta = true; // (el backend no contestó: se vuelve a pedir la próxima vez)
+      }
+      const rol = String(st.alt || '').trim();
+      const color = (colores.find(([re]) => re.test(st.carpeta + ' ' + rol)) || [0, acento])[1];
+      const ms = /organiza|socio/i.test(st.carpeta + ' ' + rol) ? 4500 : 3000; // los principales, más tiempo
+      for (const src of srcs) items.push({ src, rol, color, ms });
+    }
+    if (items.length && !falta) this.spItems = items;
+    return items;
+  }
+
+  async _startSponsors(tok, still) {
+    const items = await this._sponsorItems();
+    if (!still() || !items.length) return;
+    const box = this.sponsors, stage = box.querySelector('.sp-stage'), img = stage.querySelector('img');
+    const role = stage.querySelector('.sp-role'), bar = box.querySelector('.sp-bar i');
+    const prep = async (it) => {
+      if (!it.ready) {
+        try {
+          const c = processLogo(await loadImage(it.src), { monocromo: true });
+          it.ready = typeof c.toDataURL === 'function' ? c.toDataURL() : it.src;
+        } catch {
+          it.ready = it.src;
+        }
+      }
+      return it.ready;
+    };
+    const paint = async (it) => {
+      img.src = await prep(it);
+      role.textContent = it.rol;
+      box.style.setProperty('--rc', it.color);
+      bar.style.transition = 'none';
+      bar.style.width = '0';
+      void bar.offsetWidth;
+      bar.style.transition = `width ${it.ms}ms linear`;
+      bar.style.width = '100%';
+    };
+    const next = async (first) => {
+      if (tok !== this.cornerTok) return;
+      this.spIdx = (this.spIdx + 1) % items.length;
+      const it = items[this.spIdx];
+      prep(items[(this.spIdx + 1) % items.length]); // el siguiente, listo de antemano
+      if (first) {
+        stage.classList.remove('out', 'pre');
+        await paint(it);
+      }
+      else {
+        stage.classList.add('out');
+        await new Promise((r) => later(r, 450));
+        if (tok !== this.cornerTok) return;
+        await paint(it);
+        stage.classList.remove('out');
+        stage.classList.add('pre');
+        void stage.offsetWidth;
+        stage.classList.remove('pre');
+      }
+      if (tok !== this.cornerTok) return;
+      this.spTimer = later(() => next(false), it.ms);
+    };
+    await next(true);
+    if (!still()) return;
+    box.classList.remove('off');
+    box.classList.add('on');
   }
 
   /** Estética del loop (panel C → Loop): fondo orbital, tarjetas de logos, grilla, bloques y etiqueta de lugar. */
@@ -236,6 +345,12 @@ export class Show {
     this._addFlatStep();
     this._flatLogoCentered();
     this._titleAfterFlat();
+    // el carrusel de la tecla 0 se rehace si cambian los grupos de logos o los logos ocultos
+    const spKey = JSON.stringify([(this.settings.loop || []).filter((st) => st?.tipo === 'logos').map((st) => [st.carpeta, st.alt]), this.settings.logos_ocultos || []]);
+    if (spKey !== this.spKey) {
+      this.spKey = spKey;
+      this.spItems = null;
+    }
   }
 
   /** El loop: FLAT → título → grupos de logos (las flechas alternan FLAT ↔ título). */
@@ -591,8 +706,52 @@ export class Show {
     queueMicrotask(() => f.crumbleCells(world, text));
   }
 
-  _hideImage(keepStage = false, keepTitle = false) {
+  /** La placa en imagen de una tecla de artista: toda la pared de frente; se arma con letras que llegan volando. */
+  async _showPlaca(a, tok) {
+    const f = this.field;
+    let img = null;
+    try {
+      img = await loadImage(a.imagen);
+    } catch (e) {
+      console.warn('[placa]', a.imagen, e.message);
+    }
+    if (tok !== this.loopToken || this.state !== 'artist') return;
+    if (!img) {
+      this._crumblePlaca(); // (si venía de otra placa)
+      f.showTitle(a.name); // sin la imagen: el nombre, como siempre
+      return;
+    }
+    // sin telón detrás de la placa (en las paredes de los costados sigue)
+    f.setBackdropHoles([{ x0: f.focus.x0, x1: f.focus.x0 + f.focus.w, y0: -f.H / 2, y1: f.H / 2 }]);
+    const st = this.placaStage, area = { w: 1, h: 1, gap: 0 };
+    this.placaText = a.name;
+    if (st.visible) {
+      st.show([img], { area, duration: 0.8, intensity: 1.2 }); // de placa a placa: glitch
+      return;
+    }
+    const W = st.canvas.width, H = st.canvas.height, k = f.H / H;
+    const cells = st.assemble([img], { area, cell: Math.max(6, H * 0.03), secs: 1.5, lead: 1.1 });
+    const world = cells.filter((c) => c.letter).map((c) => ({ x: ((c.x + c.s / 2) / W - 0.5) * f.W, y: (0.5 - (c.y + c.s / 2) / H) * f.H, s: c.s * k, at: c.at }));
+    f.assembleCells(world, a.name);
+  }
+
+  /** La placa se desarma: las partes con luz se vuelven letras que saltan con glitch y caen. */
+  _crumblePlaca() {
+    const st = this.placaStage;
+    if (!st.visible) return;
+    const f = this.field;
+    const W = st.canvas.width, H = st.canvas.height, k = f.H / H;
+    const cells = st.crumble({ cell: Math.max(6, H * 0.03), secs: 1.5, cover: 0.3, lum: true });
+    const text = this.placaText;
+    this.placaText = '';
+    const world = cells.filter((c) => c.letter).map((c) => ({ x: ((c.x + c.s / 2) / W - 0.5) * f.W, y: (0.5 - (c.y + c.s / 2) / H) * f.H, s: c.s * k, at: c.at }));
+    queueMicrotask(() => f.crumbleCells(world, text)); // después de lo que limpie la escena siguiente
+    return true;
+  }
+
+  _hideImage(keepStage = false, keepTitle = false, keepPlaca = false) {
     if (!keepTitle) this._crumbleTitle();
+    if (!keepPlaca) this._crumblePlaca();
     this._hideCorner();
     cancel(this.flatTimer);
     this.flatTimer = 0;
@@ -699,8 +858,9 @@ export class Show {
     }
     this._setRecording(false);
     cancel(this.loopTimer);
-    this.loopToken++;
-    this._hideImage();
+    const tok = ++this.loopToken;
+    const placa = String(a.imagen || '').trim();
+    this._hideImage(false, false, !!placa); // de placa a placa no se desarma: pasa con glitch
     const f = this.field;
     f.clearScene();
     f.resetCorpus(a.name);
@@ -709,7 +869,7 @@ export class Show {
     f.setPalette(this.basePalette());
     f.setPhysics({ modo: 'lluvia_text_rain', intensidad: 0.3, velocidad: 0.35, turbulencia: 0.15, densidad: 0.4 });
     f.setBackdrop(true);
-    f.showTitle(a.name);
+    if (!placa) f.showTitle(a.name);
     f.sparseMode = false;
     f.artistWall = false;
     f.flowMode = null;
@@ -718,8 +878,8 @@ export class Show {
     this.state = 'artist';
     this.artistIdx = n - 1;
     this.artistAt = performance.now();
+    if (placa) this._showPlaca({ ...a, imagen: placa }, tok);
     // 3 s de gracia: el audio previo (presentación, aplausos) no entra a la transcripción
-    const tok = this.loopToken;
     later(() => tok === this.loopToken && this.state === 'artist' && this.onPrerollReset?.(), 3000);
     this.notify(`${artistKey(a, n - 1).toUpperCase()} · ${a.name} — S para comenzar`);
     return true;
@@ -731,6 +891,7 @@ export class Show {
     const v = mode === 'muro' ? variante || 'muro' : null;
     cancel(this.loopTimer);
     this.loopToken++;
+    const habia = this.placaStage.visible || this.titleStage.visible; // se desarma: los logos del 0 entran después
     this._hideImage();
     const f = this.field;
     f.setBackdropHoles([]); // el hueco del logo (paso FLAT) no sigue en la performance
@@ -797,7 +958,7 @@ export class Show {
     this.state = 'perform';
     this.mode = mode;
     this.variant = v;
-    if (mode === 'pocas') this._showCorner();
+    if (mode === 'pocas') this._showCorner(habia ? 1300 : 0);
     // al poner el número del artista, los primeros 3 s no se transcribe nada (presentación, aplausos)
     const wait = fromArtist && this.artistAt ? 3000 - (performance.now() - this.artistAt) : 0;
     if (wait > 0) {

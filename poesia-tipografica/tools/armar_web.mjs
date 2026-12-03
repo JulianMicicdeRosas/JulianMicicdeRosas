@@ -36,9 +36,9 @@ const build = spawnSync(process.execPath, [path.join(ROOT, 'node_modules', 'vite
 });
 if (build.status !== 0) process.exit(build.status || 1);
 
-// 2. reemplazar lo compilado (assets, index.html, loop/) sin tocar config.php ni datos/
+// 2. reemplazar lo compilado (assets, index.html, loop/, placas/) sin tocar config.php ni datos/
 fs.mkdirSync(OUT, { recursive: true });
-for (const name of ['assets', 'loop', 'index.html']) fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
+for (const name of ['assets', 'loop', 'placas', 'index.html']) fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.cpSync(TMP, OUT, { recursive: true });
 fs.rmSync(TMP, { recursive: true, force: true });
 

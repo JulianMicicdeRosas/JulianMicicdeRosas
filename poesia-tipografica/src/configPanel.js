@@ -528,6 +528,7 @@ export class ConfigPanel {
         (a, i) => `<div class="item" data-i="${i}">
           <input data-field="tecla" class="tecla${keyIssue(i) ? ' bad' : ''}" maxlength="1" value="${esc(a.tecla || '')}" placeholder="${esc(artistKey({}, i).toUpperCase() || '–')}" title="${esc(keyIssue(i) || 'tecla que muestra su placa (letra o número)')}">
           <input data-field="artist" value="${esc(a.name)}" placeholder="Nombre del disertante">
+          <input data-field="imagen" class="placa" value="${esc(a.imagen || '')}" placeholder="placa: imagen (opcional)" title="imagen de la placa (p. ej. placas/2026-12-04/01-clinica-de-vj.jpg): ocupa la pared de frente en lugar del nombre">
           <select data-field="animacion" title="animación al hablar">${[['', `animación: automática (${ANIM_NAMES[resolveAnim({ tecla: a.tecla }, i)]})`], ['clasica', 'clásica (muro + transcripción)'], ['muro', 'muro de tamaños + dibujo'], ['cruce', 'cruce (horizontal/vertical) + dibujo'], ['constelacion', 'constelación + dibujo'], ['sedimento', 'sedimento (caen y se apilan) + dibujo'], ['partitura', 'partitura (carriles que se deslizan) + dibujo']].map(([v, l]) => `<option value="${v}"${(a.animacion || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
           <button data-act="up" title="subir">↑</button><button data-act="down" title="bajar">↓</button>
           <button data-act="del" title="quitar">✕</button></div>`,
@@ -881,7 +882,7 @@ export class ConfigPanel {
   /** Propuesta de placas del día según el cronograma publicado (la manda el backend). */
   setCronograma(c) {
     if (!c) return;
-    this.crono = { ...c, umbral: (c.umbral || []).map((x) => ({ ...x })), charlas: (c.charlas || []).map((x) => ({ ...x })) };
+    this.crono = { ...c, umbral: (c.umbral || []).map((x) => ({ ...x })), charlas: (c.charlas || []).map((x) => ({ ...x })), placas: (c.placas || []).map((x) => ({ ...x })) };
     this._cronoConfirm = '';
     const f = this.$('[data-crono-fecha]');
     if (f && document.activeElement !== f && c.fecha) f.value = c.fecha;
@@ -907,6 +908,8 @@ export class ConfigPanel {
       ['umbral', `Ciclo Umbral (lecturas) — ${PRESENTACIONES.flat}`],
       ['charlas', `Charlas y talleres — ${PRESENTACIONES.charlas}`],
     ].sort((a, b) => (b[0] === pres) - (a[0] === pres));
+    // las diapositivas del día (placas en imagen, tools/placas_dia.cjs) van primero
+    grupos.unshift(['placas', `Placas del día (diapositivas)${c.placas_titulo ? ` — ${c.placas_titulo}` : ''}`]);
     let html = grupos
       .filter(([g]) => c[g]?.length)
       .map(([g, titulo]) => {
@@ -919,7 +922,7 @@ export class ConfigPanel {
             <input type="checkbox" data-crono-i="${i}"${x.usar ? ' checked' : ''}>
             <b class="k">${esc((keys[i] || '·').toUpperCase())}</b>
             <span class="n">${esc(x.nombre)}</span><span class="d">${esc(x.detalle)}</span></label>`).join('')}
-          <button data-act="crono-usar" data-g="${g}"${n ? '' : ' disabled'}>${conf ? `¿Seguro? Reemplaza los artistas cargados — apretá de nuevo` : `Usar estas ${n} placas (presentación ${esc(PRESENTACIONES[presentationKey(g)])})`}</button>
+          <button data-act="crono-usar" data-g="${g}"${n ? '' : ' disabled'}>${conf ? `¿Seguro? Reemplaza los artistas cargados — apretá de nuevo` : g === 'placas' ? `Usar estas ${n} placas (cada tecla muestra su diapositiva)` : `Usar estas ${n} placas (presentación ${esc(PRESENTACIONES[presentationKey(g)])})`}</button>
         </div>`;
       })
       .join('');
@@ -932,7 +935,7 @@ export class ConfigPanel {
     const c = this.crono;
     const list = c?.[g] || [];
     const keys = this._cronoKeys(list);
-    const picked = list.map((x, i) => ({ name: x.nombre, tecla: keys[i] })).filter((a) => a.tecla);
+    const picked = list.map((x, i) => ({ name: x.nombre, tecla: keys[i], ...(x.imagen ? { imagen: x.imagen } : {}) })).filter((a) => a.tecla);
     if (!picked.length) return;
     // si ya hay otros nombres cargados (no los de ejemplo), pedir un segundo clic
     const cur = (this.getSettings().artists || []).map((a) => a?.name?.trim()).filter((n) => n && !/^Nombre del artista \d+$/.test(n));
@@ -947,6 +950,7 @@ export class ConfigPanel {
     const nuevo = PRESENTACIONES[presentationKey(g)];
     this._commit((s) => {
       s.artists = picked;
+      if (g === 'placas') return; // las diapositivas no cambian la presentación del loop
       s.presentacion = presentationKey(g);
       const loop = s.loop || [];
       const i = loop.findIndex((st) => st && st.tipo === 'texto' && titulos.includes(String(st.contenido || '').trim().toLowerCase()));
@@ -1466,6 +1470,10 @@ export class ConfigPanel {
     const i = +item.dataset.i;
     if (field === 'artist') {
       this._commit((s) => (s.artists[i].name = t.value), false);
+      return;
+    }
+    if (field === 'imagen') {
+      this._commit((s) => (s.artists[i].imagen = t.value.trim() || undefined), false);
       return;
     }
     if (field === 'tecla') {

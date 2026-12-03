@@ -2901,11 +2901,37 @@ def propose_placas(events: list[dict[str, Any]], day: dt.date) -> dict[str, Any]
             "umbral": umbral, "charlas": charlas, "otras": otras, "sugerida": sugerida}
 
 
+PLACAS_DIR = os.path.join(BASE_DIR, "public", "placas")
+
+
+def placas_del_dia(day: dt.date) -> dict[str, Any]:
+    """Placas en imagen armadas para ese día (public/placas/<fecha>/placas.json, con tools/placas_dia.cjs).
+    Cada una va a una tecla de artista: la placa ocupa la pared de frente en lugar del nombre."""
+    path = os.path.join(PLACAS_DIR, day.isoformat(), "placas.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {"titulo": "", "placas": []}
+    placas = []
+    for p in data.get("placas") or []:
+        img = str(p.get("imagen") or "").strip()
+        if not img or not os.path.exists(os.path.join(BASE_DIR, "public", *img.split("/"))):
+            continue
+        placas.append({"nombre": str(p.get("nombre") or "").strip() or img.rsplit("/", 1)[-1],
+                       "detalle": str(p.get("detalle") or ""), "imagen": img, "usar": True})
+    return {"titulo": str(data.get("titulo") or ""), "placas": placas}
+
+
 def cronograma_for(day: dt.date | None = None) -> dict[str, Any]:
     """Baja el cronograma y arma la propuesta del día (hoy si no se pide otro)."""
+    day = day or dt.date.today()
     text, fuente, err = fetch_cronograma()
     events = parse_cronograma(text) if text else []
-    out = propose_placas(events, day or dt.date.today())
+    out = propose_placas(events, day)
+    pl = placas_del_dia(day)
+    if pl["placas"]:  # las diapositivas del día mandan: son las placas armadas a mano
+        out.update(placas=pl["placas"], placas_titulo=pl["titulo"], sugerida="placas")
     out.update(fuente=fuente, actualizado=time.strftime("%H:%M"), error=err if not events else None,
                aviso=err if events and err else None, total=len(events))
     return out

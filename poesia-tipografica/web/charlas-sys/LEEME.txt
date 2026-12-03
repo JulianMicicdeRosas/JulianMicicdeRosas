@@ -18,6 +18,9 @@ No lleva contraseñas escritas en ningún archivo. Nunca poner las claves tal cu
 Dentro de datos/ hay un archivo que empieza con punto (.htaccess). Si no llega al servidor, el relé lo repone solo;
 igual nadie puede leer los datos desde la web: cada archivo lleva su propia traba.
 
+Página de control:  https://elzorroazul.studio/charlas-sys/control/  (carpeta control/). Pide la contraseña de
+control (npm run web:claves -- --control "…"). Maneja la sala si está transmitiendo; si no, maneja lo que ve la web.
+
 Logos: los de la carpeta logos/<grupo>/. Para sumar o sacar uno alcanza con agregar o quitar el archivo ahí.
 (GitHub nunca borra del servidor: para sacar un logo ya publicado hay que borrarlo en el hosting.)
 

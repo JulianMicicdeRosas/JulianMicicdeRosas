@@ -1960,6 +1960,47 @@ export class TypeField {
     this.onTransition?.(0.5);
   }
 
+  /**
+   * Una placa que se arma: a cada celda {x, y, s, at} (mundo; `at` segundos desde ahora) llega volando una letra
+   * desde cualquier lado de la pared; justo cuando llega, la celda de la imagen aparece encima y la letra se apaga.
+   */
+  assembleCells(cells, text, { travel = 1.1 } = {}) {
+    const chars = [...this._u(String(text || 'FLAT').replace(/\s+/g, ''))];
+    if (!chars.length || !cells.length) return;
+    const t = this.time;
+    const tk = 'brand';
+    const F = this.focus || { x0: -this.W / 2, w: this.W };
+    const sorted = [...cells].sort((a, b) => b.y - a.y || a.x - b.x);
+    let n = 0;
+    for (const c of sorted) {
+      const i = this._allocParticle(false);
+      if (i < 0) break;
+      const S = c.s * 2.2;
+      this.state[i] = WORD;
+      this.grp[i] = Math.random();
+      // sale de un punto al azar de la pared (o de más allá de los bordes) y llega a su celda
+      this.px[i] = F.x0 + Math.random() * F.w + (Math.random() - 0.5) * this.H * 0.3;
+      this.py[i] = (Math.random() - 0.5) * this.H * 1.3;
+      this.pz[i] = this.tz[i] = 0;
+      this.tx[i] = c.x;
+      this.ty[i] = c.y;
+      this.vx[i] = this.vy[i] = this.vz[i] = 0;
+      this.rot[i] = this.trot[i] = 0;
+      this.size[i] = this.tsize[i] = S;
+      this.talpha[i] = 1;
+      this.alpha[i] = 0;
+      this.pslot[i] = this.atlas.slot(chars[n++ % chars.length], tk);
+      this.ptint[i] = 0;
+      this.paccent[i] = 0;
+      this.delay[i] = t + Math.max(0, c.at - travel);
+      this.birth[i] = this.delay[i];
+      this.level[i] = 0.35;
+      this.breaking.push({ i, at: t + c.at + 0.05 }); // la tapa su celda: se apaga
+    }
+    this.metaDirty = true;
+    this.onTransition?.(0.5);
+  }
+
   clearTitle() {
     if (!this.title) return;
     for (const i of this.title.idx) {
@@ -3009,6 +3050,11 @@ export class TypeField {
     }
     // 3) no hay lugar: las más viejas que estorban se rompen (nunca quedan encimadas)
     if (!ok) {
+      // nunca encima del logo de FLAT ni del carrusel de logos: arriba de la zona reservada
+      for (let g = 0; g < 4 && inReserved(x, y); g++) {
+        const top = Math.max(...this.reservedFrac.map((r) => r.y1));
+        y = snapY((top - 0.5) * this.H + S);
+      }
       for (let q = this.sparse.length - 1; q >= 0; q--) if (hitsWord(this.sparse[q], x, y)) this._breakSparse(this.sparse.splice(q, 1)[0], t);
     }
     const idx = [];

@@ -203,7 +203,7 @@ export class LogoStage {
       const m = H * 0.06;
       this.bounds = { x0: (ax - m) / W, x1: (ax + aw + m) / W, y0: (ay - m) / H, y1: (ay + ah + m) / H };
     }
-    const rects = layoutLogos(page.map((c) => c.width / c.height), aw, ah);
+    const rects = layoutLogos(page.map((c) => c.width / c.height), aw, ah, { gap: A.gap ?? 0.22 }); // (una placa: gap 0, toda la pared)
     // dónde quedó cada uno, en px del lienzo (el título sólido se desarma desde ahí)
     this.rects = rects.map((r) => ({ x: ax + r.x, y: ay + r.y, w: r.w, h: r.h }));
     page.forEach((c, i) => g.drawImage(c, this.rects[i].x, this.rects[i].y, this.rects[i].w, this.rects[i].h));
@@ -334,7 +334,7 @@ export class LogoStage {
    * Se desarma en letras: el sólido se borra celda por celda (cada celda, en su momento, pasa a ser una letra que
    * se suelta con glitch; las letras las pone el campo). Devuelve las celdas {x, y, at} en px del lienzo y segundos.
    */
-  crumble({ cell = 20, secs = 1.6, cover = 0.55 } = {}) {
+  crumble({ cell = 20, secs = 1.6, cover = 0.55, lum = false } = {}) {
     if (!this.visible || !this.cur) return [];
     const W = this.canvas.width, H = this.canvas.height;
     const R = this.rects?.[0] || { x: 0, y: 0, w: W, h: H };
@@ -346,15 +346,20 @@ export class LogoStage {
     const c = Math.max(4, Math.round(cell));
     for (let cy = 0; cy < h; cy += c) {
       for (let cx = 0; cx < w; cx += c) {
-        let on = 0, n = 0;
+        let on = 0, lit = 0, n = 0;
         for (let yy = cy + 1; yy < Math.min(h, cy + c); yy += 3) for (let xx = cx + 1; xx < Math.min(w, cx + c); xx += 3) {
           n++;
-          if (d[(yy * w + xx) * 4 + 3] > 120) on++;
+          const o = (yy * w + xx) * 4;
+          if (d[o + 3] > 120) {
+            on++;
+            // una imagen opaca (placa): son letras las partes con luz, no el negro
+            if (lum && 0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2] > 70) lit++;
+          }
         }
         if (!on) continue;
         // barrido de izquierda a derecha con azar: el sólido se va soltando en letras
         const at = secs * (0.55 * (cx / w) + 0.45 * Math.random());
-        cells.push({ x: x0 + cx, y: y0 + cy, s: c, at, letter: n > 0 && on / n >= cover });
+        cells.push({ x: x0 + cx, y: y0 + cy, s: c, at, letter: n > 0 && (lum ? lit : on) / n >= cover });
       }
     }
     // el lienzo se va borrando en sincronía con las letras
@@ -384,6 +389,93 @@ export class LogoStage {
         this.anim = 0;
         this._blit(null);
         this.canvas.classList.remove('on');
+      }
+    };
+    nextFrame(step);
+    return cells;
+  }
+
+  /**
+   * Se arma desde negro: la página aparece celda por celda (barrido de izquierda a derecha con azar), cada celda con
+   * un salto de glitch al llegar. Devuelve las celdas {x, y, s, at, letter} en px del lienzo; `at` (segundos desde
+   * ahora) es cuando aparece: el campo manda una letra que llega justo ahí (las letras arman la placa).
+   */
+  assemble(page, { area = null, tarjeta = null, cell = 20, secs = 1.6, lead = 1.1, cover = 0.3 } = {}) {
+    this.page = page;
+    this.area = area;
+    this.tarjeta = tarjeta;
+    const next = this._render(page);
+    this.cur = next;
+    this.visible = true;
+    this.canvas.classList.add('on');
+    const W = this.canvas.width, H = this.canvas.height;
+    const R = this.rects?.[0] || { x: 0, y: 0, w: W, h: H };
+    const x0 = Math.max(0, Math.floor(R.x)), y0 = Math.max(0, Math.floor(R.y));
+    const w = Math.min(W - x0, Math.ceil(R.w)), h = Math.min(H - y0, Math.ceil(R.h));
+    if (w < 2 || h < 2) {
+      this._blit(next);
+      return [];
+    }
+    const d = next.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h).data;
+    const c = Math.max(4, Math.round(cell));
+    const cells = [];
+    for (let cy = 0; cy < h; cy += c) {
+      for (let cx = 0; cx < w; cx += c) {
+        let on = 0, lit = 0, n = 0;
+        for (let yy = cy + 1; yy < Math.min(h, cy + c); yy += 3) for (let xx = cx + 1; xx < Math.min(w, cx + c); xx += 3) {
+          n++;
+          const o = (yy * w + xx) * 4;
+          if (d[o + 3] > 60) {
+            on++;
+            if (0.3 * d[o] + 0.59 * d[o + 1] + 0.11 * d[o + 2] > 70) lit++;
+          }
+        }
+        if (!on) continue;
+        const at = lead + secs * (0.55 * (cx / w) + 0.45 * Math.random());
+        cells.push({ x: x0 + cx, y: y0 + cy, s: c, at, letter: n > 0 && lit / n >= cover });
+      }
+    }
+    const order = [...cells].sort((a, b) => a.at - b.at);
+    const acc = document.createElement('canvas');
+    acc.width = W;
+    acc.height = H;
+    const g = acc.getContext('2d');
+    const [ca, cb] = this.colors || ['#ff9898', '#9999ff'];
+    const tint = { r: this._tint(next, ca), c: this._tint(next, cb) };
+    const tok = (this.animTok = (this.animTok || 0) + 1);
+    this.anim = tok;
+    const t0 = performance.now();
+    let k = 0;
+    const fresh = [];
+    const step = () => {
+      if (tok !== this.animTok) return;
+      const e = (performance.now() - t0) / 1000;
+      while (k < order.length && order[k].at <= e) {
+        const q = order[k++];
+        g.drawImage(next, q.x, q.y, q.s, q.s, q.x, q.y, q.s, q.s);
+        fresh.push({ q, until: q.at + 0.16, dx: (Math.random() - 0.5) * q.s * 3 });
+      }
+      const { ctx } = this;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(acc, 0, 0);
+      // la celda recién llegada salta corrida y con separación de color (rosa / lila) antes de quedar en su lugar
+      ctx.globalCompositeOperation = 'lighter';
+      for (let j = fresh.length - 1; j >= 0; j--) {
+        const f = fresh[j];
+        if (e > f.until) {
+          fresh.splice(j, 1);
+          continue;
+        }
+        const { q } = f, sep = q.s * 0.35;
+        ctx.drawImage(tint.r, q.x, q.y, q.s, q.s, q.x + f.dx + sep, q.y, q.s, q.s);
+        ctx.drawImage(tint.c, q.x, q.y, q.s, q.s, q.x + f.dx - sep, q.y, q.s, q.s);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (k < order.length || fresh.length) nextFrame(step);
+      else {
+        this.anim = 0;
+        this._blit(next);
       }
     };
     nextFrame(step);

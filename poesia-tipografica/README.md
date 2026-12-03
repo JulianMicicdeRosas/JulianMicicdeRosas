@@ -243,7 +243,9 @@ en un Chrome común, igual sigue gracias al reloj de respaldo.
 
 ### Si se corta la transcripción o la imagen
 
-En la tecla 0 la pantalla está negra salvo las palabras dichas: si no llega transcripción, se ve todo negro. Para que
+En la tecla 0 la pantalla está negra salvo las palabras dichas, el logo de FLAT abajo a la izquierda y, abajo a la
+derecha, el carrusel «Esto es posible gracias a» con todos los logos del loop de a uno y su rol (como en
+flatfestival.org). Los dos entran armándose y las palabras nunca se ponen encima. Si no llega transcripción, sólo quedan los logos. Para que
 eso no pase (o dure lo menos posible):
 
 - **OpenAI se corta, expira o se cuelga** (conectado pero sin responder): se detecta en ~20 s y se reconecta en ~1 s.
@@ -364,6 +366,16 @@ Tipo, Artistas / participantes, Sede / sala, Ciclo y Publicar en la web).
 **Disertantes y sus teclas**: en panel C → Artistas se escribe el nombre de cada disertante y **la tecla que muestra
 su placa** (una letra o un número). Vacía = su número de orden (1 … 9). No se pueden usar C, D, F, S, P, T, L,
 Z ni 0 (son del show): el panel lo avisa; si dos comparten tecla, se marca en rojo y sólo funciona la primera.
+
+**Placas en imagen (diapositivas del día)**: una tecla de artista puede mostrar una imagen en lugar del nombre (campo
+«placa» en panel C → Artistas, p. ej. `placas/2026-12-04/01-clinica-de-vj-munir-ots-acolor-y-dogrush.jpg`). La placa
+ocupa toda la pared de frente y **se arma**: letras que llegan volando a su lugar y la imagen aparece celda por celda con
+glitch. De una placa a otra pasa con glitch; al ir a la tecla 0 (o a S, T, L…) **se desarma**: las partes con luz se
+vuelven letras que saltan y caen, y recién después entran los logos del 0. Las del 4/12 (Conexión Sonora, 8 placas) ya
+están en `public/placas/2026-12-04/` y el panel C → Cronograma del día las propone primero («Placas del día» → «Usar
+estas 8 placas»: teclas 1 … 8, sin cambiar la presentación del loop). Para otro día:
+`node tools/placas_dia.cjs --origen <carpeta con las diapositivas> --destino public/placas/<fecha>` (los textos de cada
+placa están al principio del archivo) y volver a compilar.
 
 **Placa del artista**: primero se ve el nombre sobre el muro. **Los primeros 3 s no se transcribe nada**
 (presentación, aplausos: ni la voz dispara ni ese audio llega a OpenAI). Después, cuando la persona **empieza a

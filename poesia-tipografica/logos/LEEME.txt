@@ -9,19 +9,22 @@ planilla, con el mismo orden. Orden del loop:
   patrocinadores/    01 Azcuy · 02 Corralón Luján · 03 Transporte Rodríguez · 04 Bodega Mi Terruño · 05 Universidad Maza ·
                      06 Villa Victoria Lodge · 07 Universidad Champagnat · 08 Bodega Tapiz
   acompanan/         01 Ministerio de Producción de Mendoza · (02 Grupo Huentala: sacado el 3/12/2026) · 03 Mendoza Film Commission · 04 FNA ·
-                     05 Santa Julia · 06 Loras · 07 Escuela Regional Cuyo de Cine y Video · 08 Museo BAF Rawson ·
-                     09 Gobierno de San Juan · 10 MESH · 11 Manso Orgullo · 12 FADUNCuyo · 13 Torablock · 14 Polo TIC ·
-                     15 Nave UNCuyo
+                     05 Santa Julia · 06 Loras · 06b Enchulame Rental · 07 Escuela Regional Cuyo de Cine y Video ·
+                     08 Museo BAF Rawson · 09 Gobierno de San Juan · 10 MESH · 11 Manso Orgullo · 12 FADUNCuyo ·
+                     13 Torablock · 13b Áureo Innova · 13c Google Cloud Partner · 14 Polo TIC · 15 Nave UNCuyo
   media-partner/     01 Inmendoza · 02 Unidiversidad
   embajadas/         01 Consulado de México · 02 Embajada de Alemania · 03 Goethe-Zentrum Mendoza ·
                      04 Consulado Honorario de Alemania · 05 Consulado de Perú · 06 Consulado de Chile ·
                      07 Consulado de Bolivia · 08 Consulado de Costa Rica · 09 Consulado de Brasil · 10 Consulado de Panamá ·
-                     11 Instituto Confucio · 12 Instituto Italiano
-  apoyan/            01 Sunset Strip · 02 Folck · 03 Gobierno de Mendoza · 04 MarioGomez.com.ar
+                     11 Instituto Confucio · 12 Instituto Italiano · 13 Centro Cultural de España en Buenos Aires
+  apoyan/            01 Sunset Strip · 02 Folck · 03 Gobierno de Mendoza · 04 MarioGomez.com.ar · 05 Arjaus ·
+                     06 MOD Hotels (estos dos, recortados de la placa «Acompaña» de Conexión Sonora, 3/12/2026)
                      (sumados el 3 de diciembre desde la carpeta de Drive; el logo de Mendoza Film Commission de
                      esa carpeta reemplazó al que ya estaba en acompanan/)
 
-Ya no están (no figuran en la planilla): Terrazas de los Andes, Áureo Innova, Google Cloud Partner.
+Ya no está (no figura en la planilla ni en flatfestival.org): Terrazas de los Andes.
+Sumados el 3/12/2026 porque figuran en flatfestival.org: Enchulame Rental, Áureo Innova y Google Cloud Partner
+(acompañan) y Centro Cultural de España en Buenos Aires (consulados y embajadas).
 Los archivos salieron de la propia planilla (imágenes en celda), de hasta 800 px de ancho y con transparencia.
 
 Dentro de cada carpeta se muestran en orden alfabético (por eso van numerados 01, 02, …).

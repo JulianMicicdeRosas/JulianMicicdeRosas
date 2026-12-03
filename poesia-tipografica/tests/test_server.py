@@ -91,6 +91,13 @@ def test_cronograma_dia_sin_actividades():
     assert not p["umbral"] and not p["charlas"] and p["sugerida"] == ""
 
 
+def test_placas_del_dia_en_imagen():
+    p = S.placas_del_dia(dt.date(2026, 12, 4))  # las diapositivas de Conexión Sonora (public/placas/2026-12-04)
+    assert len(p["placas"]) == 8, p
+    assert all(x["imagen"].startswith("placas/2026-12-04/") and x["usar"] for x in p["placas"])
+    assert S.placas_del_dia(dt.date(2026, 12, 25))["placas"] == []
+
+
 def test_ajustes_guardan_lo_nuevo():
     store = S.SettingsStore(os.path.join(tempfile.mkdtemp(), "ajustes.json"))
     nuevos = {"dibujo_letras": "rampa", "ascii_v13": True, "loop_viejo_v13": True, "cero": {"palabras": 20}, "brillo": {"fondo": 0.5},

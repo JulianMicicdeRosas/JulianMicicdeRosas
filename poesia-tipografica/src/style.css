@@ -180,27 +180,119 @@ body.hide-cursor * {
   max-height: var(--fh, 100vh);
 }
 
-/* ── Logo de FLAT abajo a la derecha (tecla 0) ─────────────────────── */
-#corner {
+/* ── Tecla 0: logo de FLAT abajo a la izquierda y carrusel de logos abajo a la derecha ─────────── */
+/* (las palabras sueltas nunca van encima: el campo reserva las dos zonas) */
+#corner,
+#sponsors {
   position: fixed;
-  left: calc(var(--fx, 0px) + var(--wx, 0px)); /* abajo a la derecha de la pared de frente */
+  left: calc(var(--fx, 0px) + var(--wx, 0px)); /* la pared de frente */
   top: var(--fy, 0);
   width: var(--ww, var(--fw, 100%));
   height: var(--fh, 100%);
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 1.2s ease;
   z-index: 3;
-}
-#corner.on {
-  opacity: 1;
 }
 #corner img {
   position: absolute;
+  left: 3%;
+  bottom: 4%;
+  width: 12%;
+  height: auto;
+  opacity: 0;
+}
+/* entran «armándose» (cortes que saltan con separación de color) y salen desarmándose */
+#corner.on img,
+#sponsors.on .sp-box {
+  animation: armar 1s both;
+}
+#corner.off img,
+#sponsors.off .sp-box {
+  animation: desarmar 0.7s both;
+}
+@keyframes armar {
+  0% { opacity: 0; clip-path: inset(0 0 100% 0); }
+  8% { opacity: 1; clip-path: inset(42% 0 44% 0); transform: translateX(-9%); filter: drop-shadow(4px 0 #ff9898) drop-shadow(-4px 0 #9999ff); }
+  16% { clip-path: inset(8% 0 76% 0); transform: translateX(7%); }
+  24% { clip-path: inset(64% 0 6% 0); transform: translateX(-4%); }
+  34% { clip-path: inset(0 0 52% 0); transform: translateX(5%); filter: drop-shadow(3px 0 #ff9898) drop-shadow(-3px 0 #9999ff); }
+  46% { clip-path: inset(22% 0 0 0); transform: translateX(-2%); }
+  58% { clip-path: inset(0 0 18% 0); transform: translateX(2%); }
+  72% { clip-path: inset(0); transform: translateX(-1%); filter: drop-shadow(2px 0 #ff9898) drop-shadow(-2px 0 #9999ff); }
+  100% { opacity: 1; clip-path: inset(0); transform: none; filter: none; }
+}
+@keyframes desarmar {
+  0% { opacity: 1; clip-path: inset(0); transform: none; }
+  15% { clip-path: inset(0 0 30% 0); transform: translateX(3%); filter: drop-shadow(3px 0 #ff9898) drop-shadow(-3px 0 #9999ff); }
+  35% { clip-path: inset(30% 0 20% 0); transform: translateX(-6%); }
+  55% { clip-path: inset(55% 0 25% 0); transform: translateX(8%); }
+  75% { opacity: 1; clip-path: inset(70% 0 24% 0); transform: translateX(-10%); }
+  100% { opacity: 0; clip-path: inset(100% 0 0 0); }
+}
+#sponsors .sp-box {
+  position: absolute;
   right: 3%;
   bottom: 4%;
-  width: 14%;
-  height: auto;
+  width: 16%;
+  height: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  opacity: 0;
+  font-family: 'Geist Mono', 'IBM Plex Mono', Consolas, monospace;
+  text-transform: uppercase;
+}
+#sponsors .sp-title {
+  white-space: nowrap;
+  letter-spacing: 0.14em;
+  font-size: calc(var(--fh, 100vh) * 0.019);
+  color: #8a8a8a;
+  margin-bottom: 6%;
+}
+#sponsors .sp-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+}
+/* como en flatfestival.org: el logo sale hacia la izquierda y el siguiente entra desde la derecha */
+#sponsors .sp-stage.out {
+  opacity: 0;
+  transform: translateX(-8%);
+}
+#sponsors .sp-stage.pre {
+  opacity: 0;
+  transform: translateX(8%);
+  transition: none;
+}
+#sponsors .sp-stage img {
+  max-width: 100%;
+  max-height: 62%;
+  min-height: 0;
+  object-fit: contain;
+}
+#sponsors .sp-role {
+  letter-spacing: 0.14em;
+  font-size: calc(var(--fh, 100vh) * 0.019);
+  color: var(--rc, #ccff00);
+}
+#sponsors .sp-bar {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  margin-top: 6%;
+  background: rgba(255, 255, 255, 0.1);
+}
+#sponsors .sp-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--rc, #ccff00);
 }
 
 /* ── Aviso de operador (2 s, discreto) ────────────────────────────── */
@@ -668,7 +760,8 @@ body.hide-cursor * {
 /* brillo de logos, título sólido e imágenes (panel C → Brillo) */
 #logostage,
 #overlay,
-#corner {
+#corner,
+#sponsors {
   filter: brightness(var(--brillo-cosas, 1));
 }
 
