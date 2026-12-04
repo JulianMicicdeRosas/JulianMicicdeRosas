@@ -10,6 +10,8 @@
 #         -> Resolume (composicion "Mirador sala", clip Spout "Mirador") -> splitter -> proyectores
 param([string[]]$Apps = @('Mirador', 'OBS', 'Resolume'), [switch]$SoloChequear, [switch]$SinPrueba, [switch]$SinPausa)
 $ErrorActionPreference = 'Continue'
+# con "powershell -File ... -Apps Mirador,OBS" la lista llega como un solo texto "Mirador,OBS": se separa aca
+$Apps = @($Apps | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $Raiz = Split-Path -Parent $PSScriptRoot
 $Puerto = 8766; $Cdp = 9222
 $ObsExe = 'C:\Program Files\obs-studio\bin\64bit\obs64.exe'

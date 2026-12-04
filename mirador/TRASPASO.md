@@ -392,3 +392,16 @@ Es Mirador con otra SALIDA. Se abre con `start_acreditaciones.bat` (igual que `s
 - **Sincronizar, patrón, negro (B), esquinas (C):** mientras están activos, el control copia la imagen de Mirador encima de la salida (`#mir`). Con el panel cerrado no se dibuja la imagen de Mirador (`P.acred.ahorrar`).
 - **Probado** (20/11, en el navegador de pruebas, sin cámara): salida sola con `?demo=3`; control con cuerpos simulados → huellas en las tres paredes; estado de vuelta; QR correcto. **Sin probar:** en la sala con la cámara y la cadena OBS → Resolume, la apertura de la ventana emergente desde el lanzador, la copia de Mirador encima (sincronización) y los fps reales (el navegador de pruebas frena los cuadros).
 - **Límite conocido:** el lienzo viaja con ~1584 px de ancho hasta OBS; el QR llega con ~3 px por módulo a lo ancho. Hay que probarlo con un celular en la sala; si no lee, subir *tamaño del contenido* o pasar a una fuente de 8400 × 690 real.
+
+
+## Mirador dentro de la composición "FLAT Sala ultimo dia" (04/12/2026)
+
+- **La última versión es `C:\Mirador`** (rama `main`, igual a `origin/main`). Las otras copias de la PC (`Downloads\Mirador final`, `Downloads\Mirador-PC`, `Desktop\Mirador`) son del 10–13/11, sin git: no usarlas.
+- **Resolume estaba con `FLAT Sala ultimo dia` (4096 × 2160, deck "sala automatica")**, no con `Mirador sala`. Esa composición ya tiene el clip Spout **Mirador** en la **capa 1, columna 4** (al lado: OBS Virtual Camera, Video Router y FLAT). No se cerró Resolume ni se cambió de composición.
+- **Cómo se abrió sin tocar Resolume:** `herramientas\reiniciar_sala.ps1 -Apps Mirador,OBS -SinPrueba -SinPausa` (solo abre Mirador y OBS; no cierra Resolume ni dispara clips). El clip se conectó a mano por OSC: `/composition/layers/1/clips/4/connect` = 1 (puerto 7000). La capa 1 estaba vacía: no reemplazó nada.
+- **Arreglo en el script:** con `powershell -File … -Apps Mirador,OBS` la lista llegaba como un solo texto y no abría nada; ahora la separa por comas.
+- **Estado al terminar:** OBS con la escena Mirador en programa (se ve la SALIDA); en Resolume el clip Mirador conectado y recibiendo. **Pero la imagen NO llega a las paredes:** la capa 1 está con la opacidad en 0 (prueba negro/patrón mirando la pantalla del splitter: sin cambio). No se subió porque la opacidad de la composición y el color cambian solos (automatización de la sala) y había obra en las capas 2 y 3. Para verlo: subir el fader **V** de la capa 1.
+- **Cámara desconectada:** Windows no ve la BCC950 ni la "USB Camera" (figuran como no presentes). Mirador arrancó con "OBS Virtual Camera", que no da imagen: no detecta a nadie. Hay que enchufar la cámara y recargar Mirador (o reabrir con `-Apps Mirador`). **No se sincronizó**: sigue la sincronización del 29/11.
+- **Ojo:** la composición es de 4096 × 2160 y el clip Mirador viaja en 8400 × 690; no se verificó cómo cae en las paredes dentro de esta composición (en `Mirador sala` sí estaba verificado). El Advanced Output cambió el 04/12 16:56–17:18 (lo tocó el usuario): si las paredes no coinciden, la sincronización del 29/11 puede no servir.
+- **Consulta OSC:** Resolume 6.0.7 no contesta las consultas con `?` (salida OSC a 127.0.0.1:7001 activa, sin respuesta).
+- Quedó puesto el color de toda la proyección **Perú** (tecla P) de la sesión anterior.
