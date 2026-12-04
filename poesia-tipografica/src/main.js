@@ -30,6 +30,7 @@ import { SHAPES } from './shapeLibrary.js';
 import { Show, DEFAULT_SETTINGS, TITULO, PRESENTACIONES, presentationTitle, presentationKey } from './show.js';
 import { ConfigPanel } from './configPanel.js';
 import { PointCloud } from './pointCloud.js';
+import { particulas } from './particulas.js';
 import { Overlay } from './overlay.js';
 import { TREATMENTS, treat, pickTreatment, seedOf, composeFigure, figureToTone, rowsToTone, digitsToTone, toneToText } from './treatments.js';
 
@@ -572,7 +573,8 @@ async function boot() {
     let warn = '';
     if (mic === 'error' || mic === 'unavailable') warn = 'micrófono sin señal';
     else if (oa && oa !== 'connected') warn = oa === 'reconnecting' || oa === 'connecting' ? 'transcripción reconectando' : 'sin transcripción';
-    else if (lastStatus.difusion && lastStatus.difusion.startsWith('sin conexión')) warn = 'la web no recibe (sin conexión con la página)';
+    else if (lastStatus.difusion && lastStatus.difusion.startsWith('sin conexión'))
+      warn = `la web no recibe: ${lastStatus.difusion.replace(/^sin conexión con la página:?\s*/, '').slice(0, 70) || 'sin conexión con la página'}`;
     const base = presentationTitle(settings);
     document.title = [warn && `⚠ ${warn}`, noticeText && `● ${noticeText}`, base].filter(Boolean).join(' · ');
   }
@@ -824,6 +826,7 @@ async function boot() {
       // hay un cambio propio sin guardar todavía: este eco es de antes y lo pisaría (el guardado que viene manda lo nuevo)
       if (savePending) return;
       setSettings({ ...settings, ...m.settings }, { persist: false });
+      if (config.crono) config.autoPlacas(config.crono); // si la lista quedó con nombres de ejemplo, vuelven las placas del día
       if (config.isOpen) config.render();
     },
     logos: (m) => {
@@ -1065,6 +1068,7 @@ async function boot() {
   onResize(); // el formato guardado pudo cambiar el cuadro antes de que existiera este listener
 
   // ── bucle ────────────────────────────────────────────────────────────────
+  const ptCache = { c: '', c2: '', base: new THREE.Color(), second: new THREE.Color() };
   const clock = new THREE.Clock();
   let frames = 0, fpsT = 0, timeOffset = 0, fpsNow = 0;
   // avance rápido determinista (calibración y pruebas automáticas)
@@ -1183,14 +1187,27 @@ async function boot() {
     camera.lookAt(0, field.figure ? field.figure.cy * orbit * camMove : 0, 0);
     updateGlitch(dt);
     field.update(dt, t);
-    cloud.setPalette(field.uniforms.uBase.value, field.uniforms.uSecond.value);
+    // partículas (panel C → «Partículas»): en blanco, la paleta de la marca de siempre; si no, la gama elegida
+    const pt = particulas(settings);
+    if (pt.gama === 'blanco') cloud.setPalette(field.uniforms.uBase.value, field.uniforms.uSecond.value, pt.contraste);
+    else {
+      if (pt.color !== ptCache.c || pt.color2 !== ptCache.c2) {
+        ptCache.c = pt.color;
+        ptCache.c2 = pt.color2;
+        ptCache.base.set(pt.color);
+        // sin mezcla, el segundo es el mismo color más oscuro (la luz de la figura sigue leyéndose)
+        ptCache.second.set(pt.color2);
+        if (pt.color2 === pt.color) ptCache.second.multiplyScalar(0.42);
+      }
+      cloud.setPalette(ptCache.base, ptCache.second, pt.contraste);
+    }
     // sin nube en nombres, modo palabras y logos mostrados como imagen (que se lean limpios)
     const quiet = show.state === 'artist' || (show.state === 'perform' && show.mode === 'palabras') || show.stage.visible || show.titleStage.visible;
     const styleCloud = !field.figure ? 1 : currentStyle === 'ascii' ? 0.1 : currentStyle === 'marca' ? 0.5 : 1;
     // estética del loop: fondo orbital, grilla y bloques (panel C → Loop)
     const le = show.estilo, enLoop = show.state === 'loop' || show.state === 'title';
     const orbitalOn = enLoop && le.fondo !== 'telon';
-    orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)), color: /^#[0-9a-f]{6}$/i.test(le.color_particulas || '') ? le.color_particulas : '#ffffff' });
+    orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)), color: pt.color, color2: pt.color2, contraste: pt.contraste });
     const evitar = [show.stage.visible && show.stage.bounds, show.titleStage.visible && show.titleStage.bounds];
     deco.update(performance.now(), { on: enLoop, grilla: le.grilla !== false, bloques: le.bloques !== false, acento: settings.marca?.acento || '#ccff00', evitar });
     cloud.update(dt, t, field.rms, { visible: pc && !quiet && !orbitalOn, intensity: (settings.nube ?? 1) * styleCloud });

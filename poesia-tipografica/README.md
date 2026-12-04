@@ -822,3 +822,17 @@ logos…) está en **«Ajustes ▸»**. Los turnos, horarios y títulos salen de
 
 `probar_mac.command` (o el ícono «Poesía Tipográfica (FLAT) · probar todo» que deja el actualizador) arranca el show
 en una ventana y abre la página del público y la de control, para probar la secuencia completa en una sola compu.
+
+## Partículas: gama de color y contraste
+
+Panel C → **Partículas** (a la vista, debajo del line-up): **Verdes de marca** (lima de Conexión Sonora y verde de
+Blockchain, con tonos claros y oscuros; «Mezclar lima y verde» hace que cada partícula tome uno de los dos),
+**Otros colores del manual**, **Blanco** (como flatfestival.org) o **Color libre**; y **Contraste** (0,3 a 3; 1 = como
+siempre). Vale para las figuras de puntos del loop y para las de las ilustraciones; se guarda en `particulas` y viaja
+a la página del público y a la de control.
+
+## Si la web no recibe
+
+El título de la ventana del show dice el motivo («la web no recibe: …»). El actualizador prueba la clave de la sala
+contra la página y escribe el resultado («probada: la página la acepta» o por qué no). Si la página de control quedó
+con una lista vieja de artistas (nombres de ejemplo), la sala no la toma: conserva las placas del día.

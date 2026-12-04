@@ -131,13 +131,51 @@ def claves_de_archivo() -> tuple[str, str]:
     return "", ""
 
 
+def probar_clave(url: str, clave: str) -> tuple[bool, str]:
+    """Le manda a la página un saludo vacío con la clave de la sala (lo mismo que hace el show): ¿la acepta?"""
+    import json
+    import ssl
+    import urllib.error
+    import urllib.request
+    api = url if "?" in url else url.rstrip("/") + ("" if url.rstrip("/").endswith(".php") else "/api.php")
+    api = re.sub(r"^http://", "https://", api) + ("&" if "?" in api else "?") + "a=pub"
+    req = urllib.request.Request(api, data=json.dumps({"eventos": [], "ctl_n": -1, "ajustes_ctl_n": -1}).encode(),
+                                 headers={"Content-Type": "application/json", "X-Clave-Emisor": clave,
+                                          "User-Agent": "poesia-tipografica-sala/1"}, method="POST")
+    try:
+        import certifi  # el del programa (.venv); sin él, los certificados del sistema
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except Exception:  # noqa: BLE001
+        ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+            ok = bool(json.loads(r.read().decode("utf-8", "replace")).get("ok"))
+            return ok, "la página la acepta" if ok else "respuesta rara de la página"
+    except urllib.error.HTTPError as e:
+        try:
+            motivo = json.loads(e.read().decode("utf-8", "replace")).get("error") or f"HTTP {e.code}"
+        except Exception:  # noqa: BLE001
+            motivo = f"HTTP {e.code}"
+        return False, motivo
+    except Exception as e:  # noqa: BLE001
+        motivo = f"{e.__class__.__name__}: {e}"
+        if "CERTIFICATE" in motivo.upper():
+            motivo += " (en la Mac: abrir «Install Certificates.command» en Aplicaciones → Python 3.x)"
+        return False, motivo
+
+
 def asegurar_difusion(prog: str, preguntar: bool) -> str:
     env = os.path.join(prog, ".env")
     if not os.path.exists(env) and os.path.exists(os.path.join(prog, ".env.example")):
         shutil.copyfile(os.path.join(prog, ".env.example"), env)
     t = leer_env(env)
     if valor(t, "DIFUSION_URL") and valor(t, "DIFUSION_CLAVE"):
-        return "ya estaba configurada"
+        ok, motivo = probar_clave(valor(t, "DIFUSION_URL"), valor(t, "DIFUSION_CLAVE"))
+        if ok:
+            return "ya estaba configurada · probada: la página la acepta"
+        if "clave" not in motivo:
+            return f"configurada, pero la prueba falló: {motivo} — SIN CONEXIÓN con la página desde esta compu"
+        print(f"\nLa clave de la sala del .env no sirve ({motivo}): la reemplazo.")
     url, clave = claves_de_archivo()
     origen = "charlas-sys-claves.txt"
     if not clave and preguntar:
@@ -151,7 +189,8 @@ def asegurar_difusion(prog: str, preguntar: bool) -> str:
                f"DIFUSION_URL={url or URL_SALA}", f"DIFUSION_CLAVE={clave}"]
     with open(env, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lineas).strip("\n") + "\n")
-    return f"configurada ({origen})"
+    ok, motivo = probar_clave(url or URL_SALA, clave)
+    return f"configurada ({origen}) · probada: {motivo}" + ("" if ok else " — SIN CONEXIÓN con la página")
 
 
 def carpeta_usuario() -> str:
@@ -288,6 +327,8 @@ def main() -> int:
           + (f" (los anteriores quedaron en {resp})" if cambiados else ""))
     print(f"✓ .env, ajustes, grabaciones y dependencias: sin tocar")
     print(f"{'✓' if 'SIN' not in (d := asegurar_difusion(prog, not a.si)) else '✗'} Web en vivo: {d}")
+    if "SIN" in d:
+        print("  → Mandale esta línea a Claude: dice por qué la página no recibe.")
     logos = sumar_logos(prog)
     if logos:
         print(f"✓ Logos nuevos sumados a {os.path.join(carpeta_usuario(), 'logos')}: " + ", ".join(logos))

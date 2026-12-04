@@ -1042,3 +1042,29 @@ body.hide-cursor #ver-vista {
     grid-column: 2;
   }
 }
+
+/* ── panel C: «Partículas» (gama, color, mezcla, contraste) ── */
+#config .pt-gamas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#config .pt-gamas button.on,
+#config .swatches button.on {
+  border-color: #ccff00;
+  box-shadow: 0 0 0 1px #ccff00;
+}
+#config .particulas .swatches button {
+  width: 30px;
+  height: 30px;
+}
+#config .pt-mezcla {
+  display: block;
+  margin: 4px 0 2px;
+}
+@media (max-width: 520px) {
+  #config .pt-gamas {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

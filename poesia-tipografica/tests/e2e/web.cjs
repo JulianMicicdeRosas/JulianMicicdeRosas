@@ -114,7 +114,8 @@ const must = (cond, msg) => {
   // ajustes propios de la prueba: sin las placas automáticas del día (el día de unas diapositivas pisarían los nombres)
   const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const ajustes = path.join(TMP, 'ajustes.json');
-  fs.writeFileSync(ajustes, JSON.stringify({ placas_auto: hoy }));
+  // (con un disertante propio: una lista con los nombres de ejemplo se reemplaza sola por las placas del día)
+  fs.writeFileSync(ajustes, JSON.stringify({ placas_auto: hoy, artists: [{ name: 'Disertante de prueba' }, { name: 'Otra persona' }] }));
   const backend = start('backend', PY, ['server.py', '--env', envFile, '--audio-archivo', wav, '--settings', ajustes], { env: { FLAT_DIR: path.join(TMP, 'Ciclo FLAT'), CRONOGRAMA_URL: 'http://127.0.0.1:9/no-hay' } });
   start('frontend', process.execPath, [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--port', '5173', '--strictPort', '--host', '127.0.0.1']);
   await waitPort(8765, 'el backend');
@@ -142,6 +143,8 @@ const must = (cond, msg) => {
   await check('la sala arranca y publica en el relé', async () => {
     await sala.goto('http://127.0.0.1:5173/?formato=1920x690&points=0&atlas=2048', { waitUntil: 'load' });
     await until(sala, () => !!window.poesia && window.poesia.show.state === 'loop', 30, 'la sala en el loop');
+    // los ajustes del backend tienen que haber llegado antes de escribir (si no, pisarían lo escrito)
+    await until(sala, () => window.poesia.show.settings.artists?.[0]?.name === 'Disertante de prueba', 20, 'los ajustes del backend en la sala');
     // un disertante con nombre propio, para comprobar que los ajustes viajan
     await sala.keyboard.press('c');
     await sleep(500);
@@ -273,18 +276,20 @@ const must = (cond, msg) => {
 
   await check('página de control: ajustes que llegan a la sala (color de partículas, avisos de la web)', async () => {
     const formatoAntes = await sala.evaluate(() => window.poesia.show.settings.formato);
-    await ctl.click('#config [data-act="lest-color"][data-color="#ccff00"]');
+    await ctl.click('#config [data-act="pt-gama"][data-gama="verdes"]'); // «Partículas»: verdes de marca
+    await sleep(400);
+    await ctl.click('#config [data-act="pt-color"][data-color="#ccff00"]');
     await sleep(600);
     await ctl.uncheck('#config [data-web="aviso"]');
-    await until(sala, () => window.poesia.show.settings.loop_estilo?.color_particulas === '#ccff00' && window.poesia.show.settings.web_vista?.aviso === false, 20, 'la sala tomó los ajustes').catch(async (e) => {
-      const ver2 = (p) => p.evaluate(() => JSON.stringify({ le: window.poesia.show.settings.loop_estilo, wv: window.poesia.show.settings.web_vista }));
+    await until(sala, () => window.poesia.show.settings.particulas?.gama === 'verdes' && window.poesia.show.settings.particulas?.color === '#ccff00' && window.poesia.show.settings.web_vista?.aviso === false, 20, 'la sala tomó los ajustes').catch(async (e) => {
+      const ver2 = (p) => p.evaluate(() => JSON.stringify({ pt: window.poesia.show.settings.particulas, wv: window.poesia.show.settings.web_vista }));
       throw new Error(`${e.message} · sala ${await ver2(sala)} · control ${await ver2(ctl)}`);
     });
     await until(ver, () => window.poesia.show.settings.web_vista?.aviso === false, 15, 'el espectador tomó los ajustes');
     const r = await sala.evaluate(() => ({ ocultos: window.poesia.show.settings.logos_ocultos, formato: window.poesia.show.settings.formato }));
     must(r.formato === formatoAntes, `el formato de la sala cambió (${formatoAntes} → ${r.formato})`);
     must((r.ocultos || []).includes('grupo-huentala'), 'Grupo Huentala no está en los logos ocultos');
-    return 'color #ccff00 · sin aviso de «no transmite» · formato de la sala intacto';
+    return 'verdes de marca #ccff00 · sin aviso de «no transmite» · formato de la sala intacto';
   });
 
   await check('si la sala deja de transmitir, el espectador vuelve al loop (y el aviso queda oculto)', async () => {

@@ -60,6 +60,7 @@ const fragment = /* glsl */ `
   uniform vec3 uBase;
   uniform vec3 uSecond;
   uniform float uOpacity;
+  uniform float uContrast;
   varying float vAlpha;
   varying float vLum;
   void main() {
@@ -67,7 +68,8 @@ const fragment = /* glsl */ `
     float d = dot(c, c) * 4.0;
     if (d > 1.0) discard;
     float a = (1.0 - d) * (1.0 - d) * vAlpha * uOpacity;
-    vec3 col = mix(uSecond, uBase, 0.35 + 0.65 * vLum);
+    float l = clamp(0.5 + (vLum - 0.5) * uContrast, 0.0, 1.0);
+    vec3 col = mix(uSecond, uBase, 0.35 + 0.65 * l);
     gl_FragColor = vec4(col * a, a);
   }
 `;
@@ -107,6 +109,7 @@ export class PointCloud {
       uDensity: { value: 1 },
       uBase: { value: new THREE.Color('#F4F1EA') },
       uSecond: { value: new THREE.Color('#8C8984') },
+      uContrast: { value: 1 },
     };
     this.points = new THREE.Points(
       geo,
@@ -228,9 +231,10 @@ export class PointCloud {
     this.noiseTarget = 9;
   }
 
-  setPalette(base, second) {
+  setPalette(base, second, contraste = 1) {
     this.uniforms.uBase.value.copy(base);
     this.uniforms.uSecond.value.copy(second);
+    this.uniforms.uContrast.value = contraste;
   }
 
   update(dt, t, rms, { visible = true, intensity = 1 } = {}) {

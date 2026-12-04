@@ -245,7 +245,7 @@ class SettingsStore:
     KEYS = ("device", "artists", "loop", "prompt_estetica", "avisos", "pointcloud", "profundidad", "nube", "orbita",
             "curaduria", "imagenes", "prompt_grilla", "polaridad", "director", "cadencia", "estilos", "glitch_ambiente", "ascii_filas",
             "marca", "muro", "formato", "canal", "canal2", "forma_grilla", "grilla_preset", "tratamiento",
-            "inicio_por_voz", "umbral_voz", "presentacion", "grabar", "carpeta_grabaciones", "cero", "brillo", "dibujo_letras", "franjas", "loop_estilo",
+            "inicio_por_voz", "umbral_voz", "presentacion", "grabar", "carpeta_grabaciones", "cero", "brillo", "dibujo_letras", "franjas", "loop_estilo", "particulas",
             # marcas de migración: que una corrección automática se aplique una sola vez (y no pise lo elegido)
             "imagenes_v4", "imagenes_v5", "loop_grupos_v2", "loop_flat_v3", "loop_flat_v4", "loop_titulo_v7", "titulo_flat_v8", "titulo_v9", "titulo_v11", "titulo_solido_v12", "ascii_v13", "loop_viejo_v13", "loop_apoyan_v14", "estetica_v15", "titulo_flat_v16", "logos_ocultos", "logos_ocultos_v17", "web_vista", "placas_auto", "formato_v9", "formato_v10", "imagenes_v7")
 
@@ -575,6 +575,14 @@ class SessionRecorder:
             self.ev.close()
 
 
+def _artistas_genericos(artists: Any) -> bool:
+    """Sin artistas o con los nombres de ejemplo («Nombre del artista 1»…): no son placas de verdad."""
+    if not isinstance(artists, list):
+        return True
+    nombres = [str(a.get("name") or "").strip() for a in artists if isinstance(a, dict)]
+    return not any(n and not re.match(r"^Nombre del artista \d+$", n) for n in nombres)
+
+
 class Difusion:
     """Espejo en vivo por internet: publica lo que pasa en el show en un relé (el api.php de la página alojada), para
     que quien entre a esa página desde otra computadora vea lo mismo que la sala. Sólo sale lo que hace falta para
@@ -656,6 +664,11 @@ class Difusion:
                 asyncio.get_running_loop().create_task(self._cronograma(day))
         if isinstance(ajustes, dict):
             nuevos = {k: v for k, v in ajustes.items() if k not in self.NO_REMOTOS}
+            nuevos.pop("placas_auto", None)  # la carga automática de las placas del día es de la sala
+            # una página de control con ajustes viejos (artistas «Nombre del artista N») no pisa las placas de la sala
+            if _artistas_genericos(nuevos.get("artists")) and not _artistas_genericos(self.settings.data.get("artists")):
+                nuevos.pop("artists", None)
+                log.info("Control remoto: ignoro la lista de artistas genérica que mandó la página de control")
             self.settings.update(nuevos)
             log.info("Control remoto: ajustes nuevos desde la página de control")
             if self.hub is not None:
@@ -678,8 +691,11 @@ class Difusion:
             self.hub.set_status(difusion=estado)
 
     async def run(self) -> None:
-        espera, ultimo = 0.35, 0.0
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), follow_redirects=True) as http:
+        espera, ultimo, fallas = 0.35, 0.0, 0
+        if self.url.startswith("http://") and "127.0.0.1" not in self.url and "localhost" not in self.url:
+            self.url = "https://" + self.url[len("http://"):]  # una redirección http → https convertiría el POST en GET
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0), follow_redirects=True,
+                                     headers={"User-Agent": "poesia-tipografica-sala/1"}) as http:
             while True:
                 await asyncio.sleep(espera)
                 lote: list[dict[str, Any]] = []
@@ -702,17 +718,25 @@ class Difusion:
                             self.atender(r.json())
                         except Exception as exc:  # noqa: BLE001
                             log.warning("Control remoto: no pude atender un pedido (%s)", exc)
-                        ultimo, espera = time.monotonic(), 0.35
+                        ultimo, espera, fallas = time.monotonic(), 0.35, 0
                         self._aviso("ok")
                         continue
                     motivo = (r.json().get("error") if "json" in r.headers.get("content-type", "") else "") or f"HTTP {r.status_code}"
+                    if "clave" in motivo:
+                        motivo += " (DIFUSION_CLAVE del .env no es la de la página: correr el actualizador o copiarla de charlas-sys-claves.txt)"
                 except Exception as exc:  # noqa: BLE001
-                    motivo = str(exc) or exc.__class__.__name__
+                    motivo = f"{exc.__class__.__name__}: {exc}" if str(exc) else exc.__class__.__name__
+                    if "CERTIFICATE" in motivo.upper():
+                        motivo += " (certificados de Python: en la Mac abrir «Install Certificates.command» de la carpeta de Python)"
+                fallas += 1
                 # no salió: lo importante vuelve a la cola (el nivel de voz viejo no sirve) y se espera un poco más
                 for m in reversed([m for m in lote if m["type"] not in ("audio_reactive", "settings")]):
                     self.cola.appendleft(m)
-                espera = min(10.0, max(1.0, espera * 2))
-                self._aviso(f"sin conexión con la página: {motivo}"[:160])
+                # reintentos rápidos (la página da a la sala por caída a los 15 s sin noticias); el aviso, recién a la 3.ª falla
+                espera = min(3.0, max(1.0, espera * 2))
+                log.debug("Difusión: falló un envío (%s)", motivo)
+                if fallas >= 3:
+                    self._aviso(f"sin conexión con la página: {motivo}"[:220])
 
 
 class FrontendHub:
@@ -3210,10 +3234,11 @@ async def main_async(args: argparse.Namespace) -> None:
             try:
                 c = await asyncio.to_thread(cronograma_for)
                 hub.emit("cronograma", **c)
-                resumen = (f"Cronograma ({c['dia']}): " + (f"{len(c['umbral'])} placas de Umbral" if c["umbral"] else "")
+                resumen = (f"Cronograma ({c['dia']}): " + (f"{len(c['placas'])} placas del día ({c.get('placas_titulo') or 'diapositivas'}) · " if c.get("placas") else "")
+                           + (f"{len(c['umbral'])} placas de Umbral" if c["umbral"] else "")
                            + (" · " if c["umbral"] and c["charlas"] else "")
                            + (f"{len(c['charlas'])} charlas/talleres" if c["charlas"] else "")
-                           + ("" if c["umbral"] or c["charlas"] else "nada con placas hoy")
+                           + ("" if c["umbral"] or c["charlas"] or c.get("placas") else "nada con placas hoy")
                            + (f" · {c['error'] or c['aviso']}" if c.get("error") or c.get("aviso") else ""))
                 if resumen != last:
                     log.info("%s — propuesta en el panel C", resumen)

@@ -29,6 +29,8 @@ export const CADENCE_PRESETS = {
 
 const ANIM_NAMES = { clasica: 'clásica', muro: 'muro', cruce: 'cruce', constelacion: 'constelación', sedimento: 'sedimento', partitura: 'partitura' };
 
+import { particulas, VERDES, MANUAL, GAMAS } from './particulas.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // paleta del manual de marca FLAT (acento, color de las partículas)
@@ -83,6 +85,7 @@ export class ConfigPanel {
           <button data-act="record" class="rec-on">● Grabar (S)</button>
           <button data-act="stop" class="rec-off">■ Detener (P)</button>
         </div>
+        <div class="particulas" data-part></div>
         <details class="atajos"><summary>Atajos de teclado</summary>
           <dl class="keys">${SHORTCUTS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
         </details>
@@ -329,14 +332,7 @@ export class ConfigPanel {
           </select>
         </div>
         <div class="slider"><span>Tamaño de las figuras</span><input type="range" min="0.4" max="2" step="0.05" data-lest="tamano"><output></output></div>
-        <div class="row">
-          <span>Color de las partículas:</span>
-          <input type="color" data-lest="color_particulas" title="color de las figuras de puntos">
-        </div>
-        <div class="swatches" title="colores del manual FLAT: clic = color de las partículas">
-          ${[['#ffffff', 'Blanco (como en flatfestival.org)'], ...MARCA_COLORES]
-            .map(([c, n]) => `<button data-act="lest-color" data-color="${c}" title="${n} ${c}" style="background:${c}"></button>`).join('')}
-        </div>
+        <p class="hint">El color y el contraste de las partículas están arriba de todo, en «Partículas».</p>
         <div class="row"><label><input type="checkbox" data-lest="tarjeta"> Tarjeta en los logos y el título (etiqueta FLAT, marco punteado, «ORGANIZA», «ACOMPAÑA»…)</label></div>
         <div class="row"><label><input type="checkbox" data-lest="grilla"> Grilla fina de fondo</label></div>
         <div class="row"><label><input type="checkbox" data-lest="bloques"> Bloques de color que saltan</label></div>
@@ -502,6 +498,35 @@ export class ConfigPanel {
   }
 
   // ── render ───────────────────────────────────────────────────────────────
+  /** «Partículas»: gama (verdes de marca, otros del manual, blanco, libre), color, mezcla y contraste. */
+  _renderParticulas() {
+    const box = this.$('[data-part]');
+    if (!box) return;
+    const p = particulas(this.getSettings());
+    if (box.contains(document.activeElement) && document.activeElement.matches('input[type=range],input[type=color]')) {
+      const o = box.querySelector('[data-pt-contraste] + output');
+      if (o) o.textContent = p.contraste.toFixed(2);
+      return; // no rearmar mientras se arrastra el control
+    }
+    const sw = (lista) => `<div class="swatches">${lista.map(([c, n]) => `<button data-act="pt-color" data-color="${c}" title="${esc(n)} ${c}" class="${c === p.color ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>`;
+    const html = `<h3 class="lu-turno">Partículas</h3>
+      <div class="pt-gamas">${Object.entries(GAMAS).map(([g, n]) => `<button data-act="pt-gama" data-gama="${g}" class="${p.gama === g ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+      ${p.gama === 'verdes' ? sw(VERDES) + `<label class="pt-mezcla"><input type="checkbox" data-pt-mezcla${p.mezcla ? ' checked' : ''}> Mezclar lima y verde (cada partícula toma uno de los dos)</label>`
+        : p.gama === 'manual' ? sw(MANUAL)
+        : p.gama === 'libre' ? `<div class="row"><span>Color:</span><input type="color" data-pt-color value="${p.color}"></div>` : ''}
+      <div class="slider"><span>Contraste</span><input type="range" min="0.3" max="3" step="0.05" data-pt-contraste value="${p.contraste}"><output>${p.contraste.toFixed(2)}</output></div>
+      <p class="hint">Figuras de puntos del loop y de las ilustraciones. Contraste: menos = parejas y suaves · más = luces y sombras marcadas (1 = como siempre).</p>`;
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+
+  _setParticulas(cambio) {
+    this._commit((s) => {
+      const p = particulas(s);
+      s.particulas = { gama: p.gama, color: p.color, mezcla: p.mezcla, contraste: p.contraste, ...cambio };
+      if (s.loop_estilo) s.loop_estilo.color_particulas = s.particulas.color; // compatibilidad con versiones anteriores
+    });
+  }
+
   /** La tecla que está en pantalla (se resalta en el line-up). */
   setActiveKey(k) {
     this.activeKey = k;
@@ -563,6 +588,7 @@ export class ConfigPanel {
     const s = this.getSettings();
     const artists = s.artists || [];
     this._renderEscena(artists);
+    this._renderParticulas();
     const web = { en_vivo: true, aviso: true, boton: true, ...(s.web_vista || {}) };
     for (const el of this.el.querySelectorAll('[data-web]')) el.checked = web[el.dataset.web] !== false;
     // teclas repetidas: gana el primero; al otro se le avisa
@@ -955,7 +981,10 @@ export class ConfigPanel {
   autoPlacas(c) {
     const d = new Date();
     const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (!c?.placas?.length || c.fecha !== hoy || this.getSettings().placas_auto === hoy) return false;
+    const arts = this.getSettings().artists || [];
+    const genericos = !arts.some((a) => a?.name?.trim() && !/^Nombre del artista \d+$/.test(a.name.trim()));
+    // una vez por día; o de nuevo si la lista quedó con los nombres de ejemplo (p. ej. la pisaron ajustes viejos)
+    if (!c?.placas?.length || c.fecha !== hoy || (this.getSettings().placas_auto === hoy && !genericos)) return false;
     const keys = this._cronoKeys(c.placas);
     const picked = c.placas.map((x, i) => ({ name: x.nombre, tecla: keys[i], imagen: x.imagen })).filter((a) => a.tecla);
     if (!picked.length) return false;
@@ -1244,6 +1273,12 @@ export class ConfigPanel {
       [arr[i], arr[j]] = [arr[j], arr[i]];
     };
     if (act === 'close') this.toggle(false);
+    else if (act === 'pt-gama') {
+      const g = ev.target.closest('[data-gama]').dataset.gama;
+      const cur = particulas(this.getSettings()).color;
+      const color = g === 'verdes' ? (VERDES.some(([c]) => c === cur) ? cur : VERDES[0][0]) : g === 'manual' ? (MANUAL.some(([c]) => c === cur) ? cur : MANUAL[0][0]) : g === 'blanco' ? '#ffffff' : cur;
+      this._setParticulas({ gama: g, color });
+    } else if (act === 'pt-color') this._setParticulas({ color: ev.target.dataset.color.toLowerCase() });
     else if (act === 'avanzado') {
       this.avanzado = !this.avanzado;
       this.el.classList.toggle('simple', !this.avanzado);
@@ -1362,6 +1397,18 @@ export class ConfigPanel {
 
   _input(ev) {
     const t = ev.target;
+    if (t.matches('[data-pt-contraste]')) {
+      this._setParticulas({ contraste: +t.value });
+      return;
+    }
+    if (t.matches('[data-pt-color]')) {
+      if (ev.type === 'change' || ev.type === 'input') this._setParticulas({ color: t.value.toLowerCase() });
+      return;
+    }
+    if (t.matches('[data-pt-mezcla]')) {
+      if (ev.type === 'change') this._setParticulas({ mezcla: t.checked });
+      return;
+    }
     if (t.matches('[data-channel2]')) {
       if (ev.type === 'change') {
         this.inputsSec = +t.value;
