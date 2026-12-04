@@ -9,6 +9,7 @@ Lo abren actualizar_windows.bat / actualizar_mac.command (que bajan la versión 
      (Descargas, Escritorio o Documentos) o las pide;
   5. suma los logos nuevos a Documentos/Ciclo FLAT/logos/<grupo> si esa carpeta ya tiene logos propios
      (ésos tienen prioridad sobre los del programa: si no, los nuevos no se verían).
+  6. crea el ícono «Poesía Tipográfica (FLAT)» en el escritorio (abre el show con el arranque de siempre).
 
 Uso:  python tools/actualizar.py --nueva <carpeta poesia-tipografica descomprimida> [--programa <carpeta actual>] [--si]
 """
@@ -197,6 +198,54 @@ def sumar_logos(prog: str) -> list[str]:
     return hechos
 
 
+NOMBRE_ICONO = "Poesía Tipográfica (FLAT)"
+
+_PS_ICONO = r"""
+$ErrorActionPreference = 'Stop'
+$d = [Environment]::GetFolderPath('Desktop'); $s = New-Object -ComObject WScript.Shell; $p = $env:FLAT_PROG
+$prev = Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $s.CreateShortcut($_.FullName).TargetPath } |
+  Where-Object { $_ -like ($p + '\start_*.bat') } | Select-Object -First 1
+$t = if ($prev) { $prev } else { Join-Path $p 'start_instalacion.bat' }
+$l = $s.CreateShortcut((Join-Path $d ($env:FLAT_NOMBRE + '.lnk')))
+$l.TargetPath = $t; $l.WorkingDirectory = $p; $l.IconLocation = (Join-Path $p 'icono\icono.ico') + ',0'
+$l.Description = 'Abre el show de Poesía Tipográfica'; $l.Save()
+Write-Output ((Join-Path $d ($env:FLAT_NOMBRE + '.lnk')) + ' -> ' + (Split-Path $t -Leaf))
+"""
+
+_JS_ICONO = """ObjC.import('AppKit');
+function run(a){ var im = $.NSImage.alloc.initWithContentsOfFile(a[0]);
+  return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(im, a[1], 0) ? 'ok' : 'no'; }"""
+
+
+def crear_icono(prog: str) -> str:
+    """Ícono en el escritorio que abre el show (el mismo arranque de siempre, con el logo de FLAT)."""
+    import subprocess
+    if sys.platform == "win32":
+        env = dict(os.environ, FLAT_PROG=prog, FLAT_NOMBRE=NOMBRE_ICONO)
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", _PS_ICONO],
+                           capture_output=True, text=True, env=env, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "PowerShell falló")
+        return r.stdout.strip()
+    escritorio = os.path.join(os.path.expanduser("~"), "Desktop")
+    if not os.path.isdir(escritorio):
+        raise RuntimeError("no encontré el Escritorio")
+    dst = os.path.join(escritorio, NOMBRE_ICONO + ".command")
+    arranque = "start_mac.command"
+    if os.path.exists(dst):  # si ya apuntaba a otra variante (p. ej. 1920x690), se respeta
+        m = re.search(r'/(start_mac[^"/]*\.command)"', leer_env(dst))
+        if m and os.path.exists(os.path.join(prog, m.group(1))):
+            arranque = m.group(1)
+    with open(dst, "w", encoding="utf-8") as fh:
+        fh.write(f'#!/bin/bash\n# ícono del escritorio (lo crea el actualizador): abre el show\nexec "{os.path.join(prog, arranque)}"\n')
+    os.chmod(dst, 0o755)
+    if sys.platform == "darwin":
+        png = os.path.join(prog, "icono", "icono.png")
+        if os.path.exists(png):
+            subprocess.run(["osascript", "-l", "JavaScript", "-e", _JS_ICONO, png, dst], capture_output=True, timeout=30)
+    return f"{dst} -> {arranque}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--nueva", required=True, help="carpeta poesia-tipografica de la versión nueva (descomprimida)")
@@ -233,8 +282,12 @@ def main() -> int:
     logos = sumar_logos(prog)
     if logos:
         print(f"✓ Logos nuevos sumados a {os.path.join(carpeta_usuario(), 'logos')}: " + ", ".join(logos))
-    print("\nListo. Cerrá el show si está abierto y volvé a abrirlo con el ícono de siempre")
-    print("(start_instalacion…bat / start_mac.command): al arrancar compila la versión nueva solo.")
+    try:
+        print(f"✓ Ícono en el escritorio: {crear_icono(prog)}")
+    except Exception as e:  # noqa: BLE001
+        print(f"✗ No pude crear el ícono del escritorio ({e}); se puede abrir igual con el arranque de siempre")
+    print("\nListo. Cerrá el show si está abierto y volvé a abrirlo con el ícono")
+    print(f"(«{NOMBRE_ICONO}» en el escritorio): al arrancar compila la versión nueva solo.")
     print("En el panel C, «Web en vivo (página)» tiene que decir «publicando ✓».")
     return 0
 

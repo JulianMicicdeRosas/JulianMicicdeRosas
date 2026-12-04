@@ -808,4 +808,4 @@ https://raw.githubusercontent.com/JulianMicicdeRosas/JulianMicicdeRosas/charlas-
 (clic derecho → «Guardar como…»): si no está dentro de la carpeta del programa, la busca. Baja la última versión,
 la copia encima sin tocar `.env`, ajustes, grabaciones ni dependencias (lo reemplazado queda en `respaldos/`),
 agrega `DIFUSION_URL`/`DIFUSION_CLAVE` al `.env` desde `charlas-sys-claves.txt` si faltan, y suma los logos
-nuevos a `Documentos/Ciclo FLAT/logos/<grupo>`. Después: cerrar el show y volver a abrirlo.
+nuevos a `Documentos/Ciclo FLAT/logos/<grupo>`. Además crea en el escritorio el ícono «Poesía Tipográfica (FLAT)» (logo de FLAT, `icono/`) que abre el show; si ya había un ícono que apuntaba a otra variante del arranque (13480, 8400, 1920x690…), la respeta. Después: cerrar el show y volver a abrirlo con ese ícono.
