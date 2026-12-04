@@ -776,6 +776,8 @@ async function boot() {
       const a = sceneNow(), b = m.escena;
       // el espectador también acompaña el paso del loop (logos, título): que vea lo mismo que la pared
       if (ESPECTADOR && b.state === 'loop' && a.state === 'loop' && Number.isInteger(b.loop) && b.loop !== show.loopIndex) show.goLoop(b.loop - 1);
+      // y la placa de la tecla, que alterna con los logos: la misma fase (placa o grupo de logos)
+      if (ESPECTADOR && b.state === 'artist' && a.state === 'artist' && b.artist === a.artist && Number.isInteger(b.placa)) show.placaSync(b.placa);
       const igual = a.state === b.state && a.mode === b.mode && (a.variant || null) === (b.variant || null) && a.artist === b.artist && !!a.recording === !!b.recording;
       // recién apretada una tecla las dos páginas están cambiando de escena: se espera a que se asienten
       const destino = JSON.stringify(b);
@@ -1279,7 +1281,7 @@ async function boot() {
     setInterval(() => {
       if (replayMode || !socket?.open) return;
       // (con el paso del loop: el espectador por internet muestra el mismo grupo de logos que la pared)
-      const escena = { ...sceneNow(), ...(show.state === 'loop' ? { loop: show.loopIndex } : {}) }, s = JSON.stringify(escena);
+      const escena = { ...sceneNow(), ...(show.state === 'loop' ? { loop: show.loopIndex } : {}), ...(show.state === 'artist' && Number.isInteger(show.placaFase) ? { placa: show.placaFase } : {}) }, s = JSON.stringify(escena);
       if (s === prev && ++beat < 5) return;
       prev = s;
       beat = 0;

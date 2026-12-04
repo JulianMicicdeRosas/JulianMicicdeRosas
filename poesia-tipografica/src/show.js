@@ -32,6 +32,9 @@ export function resolveAnim(a, i) {
   return ANIMS[i % ANIMS.length];
 }
 
+// segundos que queda la placa de una tecla antes de pasar a un grupo de logos (y volver)
+const PLACA_SEGS = 12;
+
 // título del evento: el loop lo escribe en letras después del logo de FLAT y queda fijo hasta T
 export const TITULO = 'FLAT';
 // presentación: qué título escribe el loop (y lleva la ventana y el panel C); se elige en el panel C
@@ -736,6 +739,57 @@ export class Show {
     f.assembleCells(world, a.name);
   }
 
+  /**
+   * Placa de una tecla, como el loop: la placa, después un grupo de logos, otra vez la placa, el grupo siguiente…
+   * (fases pares = placa, impares = logos). Sigue hasta que arranca la lectura (S o la voz) u otra tecla.
+   */
+  _placaCiclo(fase) {
+    cancel(this.loopTimer);
+    if (this.state !== 'artist') return;
+    const a = this.artists[this.artistIdx];
+    const imagen = String(a?.imagen || '').trim();
+    if (!imagen) return;
+    const tok = this.loopToken;
+    this.placaFase = fase;
+    const grupos = this._loopSteps().filter((st) => st.tipo === 'logos');
+    const sigue = (secs, salto = 1) => {
+      if (tok !== this.loopToken || this.state !== 'artist' || this.placaFase !== fase) return;
+      this.loopTimer = later(() => this._placaCiclo(fase + salto), secs * 1000);
+    };
+    if (fase % 2 === 0 || !grupos.length) {
+      if (fase > 0) {
+        this._hideImage(false, false, true); // los logos se van con glitch y la placa se vuelve a armar
+        this.field.setBackdrop(true);
+      }
+      this.placaVacios = 0;
+      this._showPlaca({ ...a, imagen }, tok);
+      sigue(PLACA_SEGS);
+      return;
+    }
+    const step = grupos[((fase - 1) / 2) % grupos.length];
+    this._playStep(step, tok)
+      .then((t) => {
+        if (t !== -1) {
+          this.placaVacios = 0;
+          return sigue(Number.isFinite(t) && t > 0 ? t : Math.min(600, Math.max(2, +step.duracion || 8)));
+        }
+        // carpeta vacía: el grupo siguiente (si están todas vacías, vuelve la placa)
+        this.placaVacios = (this.placaVacios || 0) + 1;
+        sigue(0.05, this.placaVacios < grupos.length ? 2 : 1);
+      })
+      .catch((e) => {
+        console.warn('[placa→logos]', e);
+        sigue(2);
+      });
+  }
+
+  /** El espectador por internet se pone en la misma fase placa/logos que la pared. */
+  placaSync(fase) {
+    if (this.state !== 'artist' || !Number.isInteger(fase) || fase === this.placaFase) return;
+    this.loopToken++; // lo que quedaba en camino de la fase anterior (logos por llegar) no se muestra
+    this._placaCiclo(fase);
+  }
+
   /** La placa se desarma: las partes con luz se vuelven letras que saltan con glitch y caen. */
   _crumblePlaca() {
     const st = this.placaStage;
@@ -860,6 +914,7 @@ export class Show {
     this._setRecording(false);
     cancel(this.loopTimer);
     const tok = ++this.loopToken;
+    this.placaFase = null;
     const placa = String(a.imagen || '').trim();
     this._hideImage(false, false, !!placa); // de placa a placa no se desarma: pasa con glitch
     const f = this.field;
@@ -879,7 +934,7 @@ export class Show {
     this.state = 'artist';
     this.artistIdx = n - 1;
     this.artistAt = performance.now();
-    if (placa) this._showPlaca({ ...a, imagen: placa }, tok);
+    if (placa) this._placaCiclo(0);
     // 3 s de gracia: el audio previo (presentación, aplausos) no entra a la transcripción
     later(() => tok === this.loopToken && this.state === 'artist' && this.onPrerollReset?.(), 3000);
     this.notify(`${artistKey(a, n - 1).toUpperCase()} · ${a.name} — S para comenzar`);

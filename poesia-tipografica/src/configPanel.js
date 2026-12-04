@@ -1010,11 +1010,7 @@ export class ConfigPanel {
     const err = c.error ? `No pude leer el cronograma: ${c.error}` : '';
     info.textContent = err || `${c.dia} · ${c.fuente || ''} · leído a las ${c.actualizado || ''}${c.aviso ? ` · ${c.aviso}` : ''}`;
     info.classList.toggle('warn', !!err);
-    const pres = this.getSettings().presentacion || 'flat';
-    const grupos = [
-      ['umbral', `Ciclo Umbral (lecturas) — ${PRESENTACIONES.flat}`],
-      ['charlas', `Charlas y talleres — ${PRESENTACIONES.charlas}`],
-    ].sort((a, b) => (b[0] === pres) - (a[0] === pres));
+    const grupos = [['umbral', `Ciclo Umbral (lecturas) — ${PRESENTACIONES.flat}`]]; // charlas y talleres: fuera
     // las diapositivas del día (placas en imagen, tools/placas_dia.cjs) van primero
     grupos.unshift(['placas', `Placas del día (diapositivas)${c.placas_titulo ? ` — ${c.placas_titulo}` : ''}`]);
     let html = grupos
@@ -1033,7 +1029,7 @@ export class ConfigPanel {
         </div>`;
       })
       .join('');
-    if (!html && !err) html = `<p class="hint">Ese día no hay Umbral ni charlas o talleres con nombres en el cronograma.</p>`;
+    if (!html && !err) html = `<p class="hint">Ese día no hay placas ni Umbral con nombres en el cronograma.</p>`;
     if (c.otras?.length) html += `<p class="hint">También ese día: ${c.otras.map(esc).join(' · ')}</p>`;
     box.innerHTML = html;
   }

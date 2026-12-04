@@ -2890,15 +2890,14 @@ def _join_people(ps: list[str]) -> str:
 
 
 def propose_placas(events: list[dict[str, Any]], day: dt.date) -> dict[str, Any]:
-    """Propuesta de placas para un día: Umbral (una por lector, y el desmontaje) y charlas/talleres (una por
-    actividad). Lo que no es de la sala de la instalación va sin tildar."""
+    """Propuesta de placas para un día: Umbral (una por lector, y el desmontaje). Las charlas y talleres no van
+    (ni como propuesta ni en «También ese día»)."""
     today = sorted((e for e in events if e["fecha"] == day.isoformat()), key=lambda e: e["inicio"] or "99")
     umbral: list[dict[str, Any]] = []
     charlas: list[dict[str, Any]] = []
     otras: list[str] = []
     for e in today:
         hora = e["inicio"] + (f"–{e['fin']}" if e["fin"] else "")
-        en_sala = CRONOGRAMA_SALA in e["sala"].lower()
         if "umbral" in (e["ciclo"] + " " + e["actividad"]).lower():
             lectores, _, resto = e["participantes"].partition("·")
             nombres = _people(lectores)
@@ -2911,13 +2910,7 @@ def propose_placas(events: list[dict[str, Any]], day: dt.date) -> dict[str, Any]
             if not nombres:
                 otras.append(f"{hora} {e['actividad']} (todavía sin nombres en el cronograma)")
         elif any(t in (e["tipo"] + " " + e["actividad"]).lower() for t in _CHARLA_TIPOS) or "charla" in e["ciclo"].lower():
-            ps = _people(e["participantes"])
-            if not ps:
-                otras.append(f"{hora} {e['actividad']} (sin disertantes cargados)")
-                continue
-            titulo = re.sub(r"^(charla|taller|masterclass|seminario|conversatorio)\s*:\s*", "", e["actividad"], flags=re.I)
-            charlas.append({"nombre": _join_people(ps), "detalle": f"{hora} · {e['tipo'].lower()} · {titulo} · {e['sala']}",
-                            "usar": en_sala})
+            continue  # charlas y talleres: fuera del show (las placas del día ya traen lo que va)
         else:
             otras.append(f"{hora} {e['actividad']}")
     sugerida = "umbral" if umbral and not any(c["usar"] for c in charlas) else "charlas" if charlas else ""

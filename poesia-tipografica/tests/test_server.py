@@ -76,14 +76,13 @@ def test_cronograma_umbral():
     p = S.propose_placas(ev, dt.date(2026, 11, 11))
     assert [x["nombre"] for x in p["umbral"]] == ["Ana Suárez", "Leandro Recabarren", "Lia Vinci"]
     assert p["umbral"][-1]["detalle"].endswith("desmontaje")
-    assert p["charlas"][0]["nombre"] == "Guillermo Núñez" and p["charlas"][0]["usar"] is False  # otra sala, sin paréntesis
+    assert not p["charlas"] and not any("Núñez" in o for o in p["otras"])  # charlas y talleres: fuera del show
     assert p["sugerida"] == "umbral"
 
 
 def test_cronograma_charlas():
     p = S.propose_placas(S.parse_cronograma(CRONO), dt.date(2026, 10, 22))
-    assert [x["nombre"] for x in p["charlas"]] == ["Gabriela Bazán y Iván Vidal"]
-    assert p["sugerida"] == "charlas" and not p["umbral"]
+    assert not p["charlas"] and not p["umbral"] and p["sugerida"] == ""  # las charlas ya no se proponen
 
 
 def test_cronograma_dia_sin_actividades():
