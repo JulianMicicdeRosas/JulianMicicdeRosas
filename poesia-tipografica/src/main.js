@@ -336,7 +336,7 @@ async function boot() {
   function requestDirection(text, itemId) {
     clearTimeout(pendingDirection);
     // con backend: el verso entra a la cadencia (estrofa) y la imagen llega cuando corresponda
-    if (!socket.send({ type: 'inject_verse', text, item_id: itemId })) {
+    if (!socket.send({ type: 'inject_verse', text, item_id: itemId }) && settings.dibujos) {
       pendingDirection = setTimeout(() => applyDirection(localArtDirection(text)), 300);
     }
   }
@@ -858,7 +858,8 @@ async function boot() {
       const d = m.data || m;
       // las direcciones del simulador siempre se aplican; las de la voz, grabando (poema o palabras)
       // en «pocas palabras» (tecla 0) no hay ilustraciones: sólo la transcripción
-      if (d.source === 'debug' || (show.recording && show.mode !== 'pocas')) applyDirection(d);
+      // sin «dibujos con palabras» (panel C → Imágenes, apagado de fábrica) lo dicho no arma ninguna figura
+      if (d.source === 'debug' || (settings.dibujos && show.recording && show.mode !== 'pocas')) applyDirection(d);
     },
   }, { control: REMOTO });
   if (CONTROL) {
@@ -1207,10 +1208,11 @@ async function boot() {
     const quiet = show.state === 'artist' || (show.state === 'perform' && show.mode === 'palabras') || show.stage.visible || show.titleStage.visible;
     const styleCloud = !field.figure ? 1 : currentStyle === 'ascii' ? 0.1 : currentStyle === 'marca' ? 0.5 : 1;
     // estética del loop: fondo orbital, grilla y bloques (panel C → Loop)
-    const le = show.estilo, enLoop = show.state === 'loop' || show.state === 'title';
+    // la placa de una tecla (y sus logos) lleva el mismo fondo que el loop
+    const le = show.estilo, enLoop = show.state === 'loop' || show.state === 'title' || (show.state === 'artist' && Number.isInteger(show.placaFase));
     const orbitalOn = enLoop && le.fondo !== 'telon';
     orbital.update(dt, { on: orbitalOn, walls: field.walls, H: field.H, bufH: renderer.domElement.height, gain: field.gainFondo, size: Math.min(2, Math.max(0.4, +le.tamano || 1)), color: pt.color, color2: pt.color2, contraste: pt.contraste });
-    const evitar = [show.stage.visible && show.stage.bounds, show.titleStage.visible && show.titleStage.bounds];
+    const evitar = [show.stage.visible && show.stage.bounds, show.titleStage.visible && show.titleStage.bounds, show.placaStage.visible && show.placaStage.bounds];
     deco.update(performance.now(), { on: enLoop, grilla: le.grilla !== false, bloques: le.bloques !== false, acento: settings.marca?.acento || '#ccff00', evitar });
     cloud.update(dt, t, field.rms, { visible: pc && !quiet && !orbitalOn, intensity: (settings.nube ?? 1) * styleCloud });
     fx.render(t);

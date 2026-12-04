@@ -90,6 +90,18 @@ def test_cronograma_dia_sin_actividades():
     assert not p["umbral"] and not p["charlas"] and p["sugerida"] == ""
 
 
+def test_dibujos_con_palabras_apagados():
+    """Sin «dibujos» en los ajustes (de fábrica) lo dicho no pide ninguna figura; prendidos, sí."""
+    import types
+    hub = types.SimpleNamespace(session={"mode": "muro"}, emit=lambda *a, **k: None)
+    for dibujos, pide in ((None, False), (False, False), (True, True)):
+        d = S.ArtDirector.__new__(S.ArtDirector)
+        d.hub, d.settings = hub, ({} if dibujos is None else {"dibujos": dibujos})
+        d.stanza, d.last_image_t, d.last_verse_t = ["el agua sostiene la casa"], 0.0, 0.0
+        assert bool(d._ready()) is pide, dibujos
+        assert bool(d.stanza) is pide  # apagados: la estrofa se descarta
+
+
 def test_placas_del_dia_en_imagen():
     p = S.placas_del_dia(dt.date(2026, 12, 4))  # las diapositivas de Conexión Sonora (public/placas/2026-12-04)
     assert len(p["placas"]) == 8, p

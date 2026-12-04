@@ -98,6 +98,7 @@ export class ConfigPanel {
       </section>
       <section>
         <h2>Imágenes</h2>
+        <div class="row"><label><input type="checkbox" data-dibujos> Dibujos con palabras: lo que se dice arma figuras en la pared (como en Umbral). Apagado: sólo las palabras</label></div>
         <label><input type="radio" name="imagenes" value="grilla" data-sopt="imagenes"> Grilla de texto: el LLM devuelve la figura como texto y se compone con las palabras dichas</label><br>
         <label><input type="radio" name="imagenes" value="llm" data-sopt="imagenes"> Caligrama: el LLM dibuja un trazado y las letras lo recorren</label><br>
         <label><input type="radio" name="imagenes" value="biblioteca" data-sopt="imagenes"> Curadas: biblioteca de 20 figuras (más rápido)</label>
@@ -636,6 +637,7 @@ export class ConfigPanel {
     if (document.activeElement !== prompt) prompt.value = s.prompt_estetica || this.defaultPrompt;
     const cur = this.$('[data-curaduria]');
     if (document.activeElement !== cur) cur.value = s.curaduria || '';
+    this.$('[data-dibujos]').checked = !!s.dibujos;
     for (const r of this.el.querySelectorAll('input[data-sopt="imagenes"]')) r.checked = r.value === (s.imagenes || 'grilla');
     this.$('select[data-sopt="polaridad"]').value = s.polaridad || 'alternar';
     const forma = ['emoji', 'llm', 'letras'].includes(s.forma_grilla) ? s.forma_grilla : 'llm';
@@ -1548,6 +1550,10 @@ export class ConfigPanel {
     }
     if (t.matches('[data-formato-otro]')) {
       if (/^\s*\d{3,5}\s*[x×X*]\s*\d{3,5}\s*(@\s*\d{1,5}\s*)?(\/\s*\*?\d{2,5}(\s*,\s*\*?\d{2,5})+\s*)?$/.test(t.value)) this._commit((s) => (s.formato = t.value.replace(/\s/g, '').replace(/^(\d+)[×*X]+(\d+)/, '$1x$2')), false);
+      return;
+    }
+    if (t.matches('[data-dibujos]')) {
+      this._commit((s) => (s.dibujos = t.checked), false);
       return;
     }
     if (t.dataset.sopt) {

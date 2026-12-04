@@ -34,6 +34,8 @@ export function resolveAnim(a, i) {
 
 // segundos que queda la placa de una tecla antes de pasar a un grupo de logos (y volver)
 const PLACA_SEGS = 12;
+// tamaño de la placa en la pared de frente (fracción): deja ver el fondo de partículas alrededor
+const PLACA_AREA = 0.86;
 
 // título del evento: el loop lo escribe en letras después del logo de FLAT y queda fijo hasta T
 export const TITULO = 'FLAT';
@@ -79,6 +81,7 @@ export const DEFAULT_SETTINGS = {
   ],
   prompt_estetica: '',
   curaduria: '', // texto curatorial en lenguaje normal (guía principal del director de arte)
+  dibujos: false, // «dibujos con palabras» (las ilustraciones de Umbral): apagados; se prenden en el panel C → Imágenes
   imagenes: 'grilla', // 'grilla' = el LLM devuelve la figura como texto · 'llm' = trazado SVG · 'biblioteca' = curadas
   polaridad: 'alternar', // grilla: positivo | negativo | alternar | llm
   presentacion: 'flat', // flat | charlas | vertice
@@ -189,7 +192,7 @@ export class Show {
     const f = this.field;
     const W = f.W, H = f.H, x0 = f.focus.x0 + W / 2, ww = f.focus.w; // la pared de frente (unidades del mundo)
     // como en el CSS de #corner y #sponsors (--cs, --cl, --cb, --cm, --cr)
-    const S = Math.min(H * 0.42, ww * 0.28), L = S * 0.34, B = H * 0.05, M = ww * 0.03, R = S * 0.17, aire = H * 0.03;
+    const S = Math.min(H * 0.42, ww * 0.28) * 0.75, L = S * 0.34, B = H * 0.05, M = ww * 0.03, R = S * 0.17, aire = H * 0.03;
     const top = (h) => (B + R + L + h + aire) / H;
     f.reservedFrac = [
       { x0: x0 / W, x1: (x0 + M + Math.min(L * Math.max(0.3, ar), S * 1.1) + aire) / W, y0: 0, y1: top(0) },
@@ -725,9 +728,10 @@ export class Show {
       f.showTitle(a.name); // sin la imagen: el nombre, como siempre
       return;
     }
-    // sin telón detrás de la placa (en las paredes de los costados sigue)
-    f.setBackdropHoles([{ x0: f.focus.x0, x1: f.focus.x0 + f.focus.w, y0: -f.H / 2, y1: f.H / 2 }]);
-    const st = this.placaStage, area = { w: 1, h: 1, gap: 0 };
+    // un poco más chica que la pared (como las tarjetas del loop): alrededor se ve el fondo de partículas
+    const st = this.placaStage, area = { w: PLACA_AREA, h: PLACA_AREA, gap: 0 };
+    const ar = img.width / img.height, pw = Math.min(f.focus.w * PLACA_AREA, f.H * PLACA_AREA * ar), ph = pw / ar, pad = f.H * 0.03;
+    f.setBackdropHoles([{ x0: f.focus.cx - pw / 2 - pad, x1: f.focus.cx + pw / 2 + pad, y0: -ph / 2 - pad, y1: ph / 2 + pad }]);
     this.placaText = a.name;
     if (st.visible) {
       st.show([img], { area, duration: 0.8, intensity: 1.2 }); // de placa a placa: glitch
@@ -759,7 +763,7 @@ export class Show {
     if (fase % 2 === 0 || !grupos.length) {
       if (fase > 0) {
         this._hideImage(false, false, true); // los logos se van con glitch y la placa se vuelve a armar
-        this.field.setBackdrop(true);
+        this.field.setBackdrop(this.telonLoop);
       }
       this.placaVacios = 0;
       this._showPlaca({ ...a, imagen }, tok);
@@ -921,10 +925,10 @@ export class Show {
     f.clearScene();
     f.resetCorpus(a.name);
     f.cursorEnabled = false;
-    f.setSceneDensity(0.06);
+    f.setSceneDensity(placa && !this.telonLoop ? 0 : 0.06);
     f.setPalette(this.basePalette());
     f.setPhysics({ modo: 'lluvia_text_rain', intensidad: 0.3, velocidad: 0.35, turbulencia: 0.15, densidad: 0.4 });
-    f.setBackdrop(true);
+    f.setBackdrop(placa ? this.telonLoop : true); // con placa: el fondo del loop (partículas), como en el loop
     if (!placa) f.showTitle(a.name);
     f.sparseMode = false;
     f.artistWall = false;

@@ -177,7 +177,7 @@ function html(p, origen) {
       ${p.despues ? `<div class="despues">${p.despues}</div>` : ''}
       ${p.personas ? `<div class="personas">${p.personas}</div>` : ''}
     </div></div>
-    <div class="pie"><div class="lugar"><i></i>${DIA.lugar}</div><div class="auspicio">${p.pie || ''}</div><div class="turno">${p.turno}</div></div>
+    <div class="pie"><div class="lugar"><i></i>${DIA.lugar}</div><div class="auspicio">${p.pie || ''}</div></div>
   </div>`;
 }
 

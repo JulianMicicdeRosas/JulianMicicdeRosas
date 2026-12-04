@@ -193,7 +193,7 @@ body.hide-cursor * {
   z-index: 3;
   /* medida común (S): ancho del carrusel; de ella salen el alto de los dos logos (iguales y a la misma altura), el
      margen de abajo y la letra. Mismos números en show.js → _reserveCorners. */
-  --cs: min(calc(var(--fh, 100vh) * 0.42), calc(var(--ww, var(--fw, 100vw)) * 0.28));
+  --cs: calc(min(calc(var(--fh, 100vh) * 0.42), calc(var(--ww, var(--fw, 100vw)) * 0.28)) * 0.75); /* 25 % más chicos */
   --cl: calc(var(--cs) * 0.34); /* alto del logo */
   --cb: calc(var(--fh, 100vh) * 0.05); /* margen de abajo */
   --cm: calc(var(--ww, var(--fw, 100vw)) * 0.03); /* margen de los costados */

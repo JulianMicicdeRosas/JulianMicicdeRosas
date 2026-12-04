@@ -2536,6 +2536,9 @@ class ArtDirector:
         """Motivo para pedir imagen ahora, o '' si hay que seguir acumulando."""
         if not self.stanza:
             return ""
+        if not (self.settings and self.settings.get("dibujos")):
+            self.stanza.clear()  # sin «dibujos con palabras» (panel C → Imágenes): no se pide ninguna figura
+            return ""
         p = cadence_params(self.settings.get("cadencia") if self.settings else None)
         now = time.monotonic()
         since_img, since_verse, words = now - self.last_image_t, now - self.last_verse_t, self._words()
@@ -3227,12 +3230,10 @@ async def main_async(args: argparse.Namespace) -> None:
             try:
                 c = await asyncio.to_thread(cronograma_for)
                 hub.emit("cronograma", **c)
-                resumen = (f"Cronograma ({c['dia']}): " + (f"{len(c['placas'])} placas del día ({c.get('placas_titulo') or 'diapositivas'}) · " if c.get("placas") else "")
-                           + (f"{len(c['umbral'])} placas de Umbral" if c["umbral"] else "")
-                           + (" · " if c["umbral"] and c["charlas"] else "")
-                           + (f"{len(c['charlas'])} charlas/talleres" if c["charlas"] else "")
-                           + ("" if c["umbral"] or c["charlas"] or c.get("placas") else "nada con placas hoy")
-                           + (f" · {c['error'] or c['aviso']}" if c.get("error") or c.get("aviso") else ""))
+                partes = ([f"{len(c['placas'])} placas del día ({c.get('placas_titulo') or 'diapositivas'})"] if c.get("placas") else []) \
+                    + ([f"{len(c['umbral'])} placas de Umbral"] if c["umbral"] else []) \
+                    + ([c["error"] or c["aviso"]] if c.get("error") or c.get("aviso") else [])
+                resumen = f"Cronograma ({c['dia']}): " + (" · ".join(partes) or "nada con placas hoy")
                 if resumen != last:
                     log.info("%s — propuesta en el panel C", resumen)
                     last = resumen
