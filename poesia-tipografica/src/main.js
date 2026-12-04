@@ -483,6 +483,12 @@ async function boot() {
     }
     // v17: logo que se saca del loop (pedido del 3/12): se suma una vez a la lista de ocultos
     if (!s.logos_ocultos_v17) s = { ...s, logos_ocultos: [...new Set([...(s.logos_ocultos || []), 'grupo-huentala'])], logos_ocultos_v17: true };
+    // v18: fuera el título «Ciclo de charlas y talleres FLAT» del loop (pedido del 4/12), una vez
+    if (!s.sin_charlas_v18) {
+      const charlas = (v) => /charlas\s+y\s+talleres/i.test(String(v || ''));
+      const loop = (s.loop || []).filter((st) => !(st && st.tipo === 'texto' && (charlas(st.contenido) || charlas(st.letras))));
+      s = { ...s, loop, sin_charlas_v18: true };
+    }
     // la presentación «umbral» ya no existe: es «flat» (también si llega de ajustes o grabaciones de antes)
     if (!PRESENTACIONES[s.presentacion]) s = { ...s, presentacion: presentationKey(s.presentacion) || 'flat' };
     // v12: el título del loop (FLAT / Ciclo de charlas y talleres FLAT) pasa a ser sólido con la tipografía de FLAT
