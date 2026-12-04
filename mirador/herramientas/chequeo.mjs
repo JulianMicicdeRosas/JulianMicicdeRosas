@@ -14,7 +14,7 @@ const ESTADO = `(async()=>{
   await new Promise(r => setTimeout(r, 1500));
   const fps = await new Promise(res => { let n = 0, t0 = performance.now(); const g = now => { n++; if (now - t0 < 2000) requestAnimationFrame(g); else res(Math.round(n * 1000 / (now - t0))); }; requestAnimationFrame(g); setTimeout(() => res(0), 5000); });
   return { arrancado:true, simulacion:!!simMode, placa:e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?', sesion:Sessions.current || '', plantilla:plantillaActual || '',
-    fps, perfil:prof.name, errores:Guardian.errs || 0, camara:src ? src.label : '', videoListo:!!(src && src.video && src.video.readyState >= 2),
+    fps, perfil:prof.name, errores:Guardian.errs || 0, camara:src ? src.label : '', camaraViva:!!(src && src.stream && src.stream.getVideoTracks()[0] && src.stream.getVideoTracks()[0].readyState === 'live'), camaraCortes:typeof CamVigia !== 'undefined' ? CamVigia.cortes : null, videoListo:!!(src && src.video && src.video.readyState >= 2),
     deteccionMs:src && src._diag ? Math.round(src._diag.ms) : null, errorDeteccion:DET.error || '', salidaAbierta:!!(Salida.isOpen && Salida.isOpen()),
     sincronizado:src && src.cal && src.cal.synced ? src.cal.synced.t : '', color:P.color.tinte || P.color.mode, cuerposMax:P.track.maxPoses, lienzo:OUT.w + 'x' + OUT.h };
 })()`;
