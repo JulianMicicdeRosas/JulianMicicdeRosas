@@ -802,7 +802,8 @@ de la biblioteca indicada en `figura`. Si el LLM no responde, `server.py` usa un
 
 ## Actualizar la sala (o la Mac) sin Git
 
-Doble clic en `actualizar_windows.bat` (o `actualizar_mac.command`). Se puede bajar suelto desde
+Doble clic en `actualizar_windows.bat` (o `actualizar_mac.command`). En Mac, sin bajar nada, en Terminal:
+`bash -c "$(curl -fsSL https://raw.githubusercontent.com/JulianMicicdeRosas/JulianMicicdeRosas/charlas-flat/poesia-tipografica/actualizar_mac.command)"`. Se puede bajar suelto desde
 https://raw.githubusercontent.com/JulianMicicdeRosas/JulianMicicdeRosas/charlas-flat/poesia-tipografica/actualizar_windows.bat
 (clic derecho → «Guardar como…»): si no está dentro de la carpeta del programa, la busca. Baja la última versión,
 la copia encima sin tocar `.env`, ajustes, grabaciones ni dependencias (lo reemplazado queda en `respaldos/`),
