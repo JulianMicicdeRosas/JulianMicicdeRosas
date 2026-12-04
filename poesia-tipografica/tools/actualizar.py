@@ -239,11 +239,20 @@ def crear_icono(prog: str) -> str:
     with open(dst, "w", encoding="utf-8") as fh:
         fh.write(f'#!/bin/bash\n# ícono del escritorio (lo crea el actualizador): abre el show\nexec "{os.path.join(prog, arranque)}"\n')
     os.chmod(dst, 0o755)
+    hechos = [dst]
+    if os.path.exists(os.path.join(prog, "probar_mac.command")):  # en la Mac, además: probar todo (show + web + control)
+        dst2 = os.path.join(escritorio, NOMBRE_ICONO + " · probar todo.command")
+        with open(dst2, "w", encoding="utf-8") as fh:
+            fh.write(f'#!/bin/bash\n# ícono del escritorio (lo crea el actualizador): show en ventana + página del público + control\n'
+                     f'exec "{os.path.join(prog, "probar_mac.command")}"\n')
+        os.chmod(dst2, 0o755)
+        hechos.append(dst2)
     if sys.platform == "darwin":
         png = os.path.join(prog, "icono", "icono.png")
         if os.path.exists(png):
-            subprocess.run(["osascript", "-l", "JavaScript", "-e", _JS_ICONO, png, dst], capture_output=True, timeout=30)
-    return f"{dst} -> {arranque}"
+            for d in hechos:
+                subprocess.run(["osascript", "-l", "JavaScript", "-e", _JS_ICONO, png, d], capture_output=True, timeout=30)
+    return " · ".join(os.path.basename(d) for d in hechos) + f" (show: {arranque})"
 
 
 def main() -> int:

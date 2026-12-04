@@ -919,3 +919,126 @@ body.hide-cursor #ver-vista {
     border: 0;
   }
 }
+
+/* ── panel C simple: el line-up del día (placas por turno y horario, como el PDF) ── */
+#config.simple > section:not(.principal) {
+  display: none;
+}
+#config header button[data-act='avanzado'] {
+  margin-left: auto;
+}
+#config .lu-base {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+#config .lu-base button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+}
+#config .lu-base button b {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#config .lu-base button span,
+#config .lu-paso button {
+  font-size: 11px;
+  color: #8c8984;
+}
+#config .lu-paso {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+#config .lu-paso button {
+  flex: 1;
+}
+#config .lu-turno {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #ccff00;
+}
+#config .lu-turno span {
+  margin-left: 8px;
+  letter-spacing: 0.08em;
+  color: #8c8984;
+  font-weight: normal;
+}
+#config .lu-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#config button.lu {
+  display: grid;
+  grid-template-columns: 26px minmax(110px, 38%) 1fr;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px 6px 6px;
+  text-align: left;
+  white-space: normal;
+}
+#config button.lu img {
+  width: 100%;
+  aspect-ratio: 2664 / 1035;
+  object-fit: cover;
+  display: block;
+  border: 1px solid #2a2927;
+}
+#config .lu-k {
+  font-size: 16px;
+  font-weight: bold;
+  text-align: center;
+  color: #ccff00;
+}
+#config .lu-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#config .lu-h {
+  font-size: 11px;
+  color: #ccff00;
+  letter-spacing: 0.04em;
+}
+#config .lu-tx b {
+  font-size: 13px;
+  color: #f4f1ea;
+}
+#config .lu-q {
+  font-size: 11px;
+  color: #a9a49b;
+}
+#config .escena button.on {
+  border-color: #ccff00;
+  box-shadow: inset 0 0 0 1px #ccff00;
+  background: rgba(204, 255, 0, 0.08);
+}
+#config details.atajos {
+  margin-top: 14px;
+}
+#config details.atajos summary {
+  cursor: pointer;
+  color: #8c8984;
+}
+@media (max-width: 520px) {
+  #config button.lu {
+    grid-template-columns: 22px 1fr;
+  }
+  #config button.lu img {
+    grid-column: 2;
+  }
+  #config button.lu .lu-tx {
+    grid-column: 2;
+  }
+}

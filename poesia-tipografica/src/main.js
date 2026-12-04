@@ -1000,6 +1000,7 @@ async function boot() {
   /** Una tecla del show, desde el teclado o desde la botonera del panel C («Escena»). */
   function pulsar(k, e = null) {
     if (ESPECTADOR) return;
+    if (k === '0' || k === 'l' || k === 'z' || show.artistForKey(k) >= 0) config.setActiveKey(k); // se resalta en el line-up
     if (SHOW_KEY.test(k) || show.artistForKey(k) >= 0) {
       if (replayMode) return; // re-proyectando: el show lo conduce la grabación
       e?.preventDefault();

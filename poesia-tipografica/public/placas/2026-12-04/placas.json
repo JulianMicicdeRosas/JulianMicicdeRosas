@@ -5,42 +5,102 @@
   {
    "nombre": "Clínica de VJ · Munir Ots, Acolor y Dogrush",
    "detalle": "09 hs · turno mañana · parte 1 · Ciclo Refracción",
-   "imagen": "placas/2026-12-04/01-clinica-de-vj-munir-ots-acolor-y-dogrush.jpg"
+   "imagen": "placas/2026-12-04/01-clinica-de-vj-munir-ots-acolor-y-dogrush.jpg",
+   "turno": "mañana",
+   "horario": "09:00 – 10:00",
+   "parte": "Parte 1",
+   "titulo": "Clínica de VJ e imagen en tiempo real",
+   "quien": "Munir Ots, Acolor y Dogrush",
+   "ciclo": "Ciclo Refracción",
+   "mini": "placas/2026-12-04/mini/01-clinica-de-vj-munir-ots-acolor-y-dogrush.jpg"
   },
   {
    "nombre": "Mariano Trocca · Ableton Live 13",
    "detalle": "10 hs · turno mañana · parte 2 · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/02-mariano-trocca-ableton-live-13.jpg"
+   "imagen": "placas/2026-12-04/02-mariano-trocca-ableton-live-13.jpg",
+   "turno": "mañana",
+   "horario": "10:00 – 11:30",
+   "parte": "Parte 2",
+   "titulo": "Presentación oficial Ableton Live 13",
+   "quien": "Mariano Trocca · Sunsetstrip, U. Champagnat y Arjaus",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/02-mariano-trocca-ableton-live-13.jpg"
   },
   {
    "nombre": "Soundexile · entrevista",
    "detalle": "turno mañana · parte 2 · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/03-soundexile-entrevista.jpg"
+   "imagen": "placas/2026-12-04/03-soundexile-entrevista.jpg",
+   "turno": "mañana",
+   "horario": "10:00 – 11:30",
+   "parte": "Parte 2",
+   "titulo": "Entrevista",
+   "quien": "Soundexile",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/03-soundexile-entrevista.jpg"
   },
   {
    "nombre": "Locyfer · clínica de imagen y diseño",
    "detalle": "15 hs · turno tarde · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/04-locyfer-clinica-de-imagen-y-diseno.jpg"
+   "imagen": "placas/2026-12-04/04-locyfer-clinica-de-imagen-y-diseno.jpg",
+   "turno": "tarde",
+   "horario": "15:00 – 16:00",
+   "parte": "",
+   "titulo": "Clínica de imagen y diseño",
+   "quien": "Locyfer",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/04-locyfer-clinica-de-imagen-y-diseno.jpg"
   },
   {
    "nombre": "Kamishibai · proyecto Kö",
    "detalle": "16 hs · turno tarde · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/05-kamishibai-proyecto-ko.jpg"
+   "imagen": "placas/2026-12-04/05-kamishibai-proyecto-ko.jpg",
+   "turno": "tarde",
+   "horario": "16:00 – 16:45",
+   "parte": "",
+   "titulo": "Kamishibai, un viaje tejido en el tiempo",
+   "quien": "Proyecto Kö · Tamia Rivero, Camilo Vidal",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/05-kamishibai-proyecto-ko.jpg"
   },
   {
    "nombre": "Francesca Remigi y Samuel Gapp",
    "detalle": "17 hs · turno tarde · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/06-francesca-remigi-y-samuel-gapp.jpg"
+   "imagen": "placas/2026-12-04/06-francesca-remigi-y-samuel-gapp.jpg",
+   "turno": "tarde",
+   "horario": "17:00 – 18:15",
+   "parte": "",
+   "titulo": "Concierto de batería y piano",
+   "quien": "Francesca Remigi (IT) y Samuel Gapp (DE)",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/06-francesca-remigi-y-samuel-gapp.jpg"
   },
   {
    "nombre": "Te voy a hacer bailar",
    "detalle": "18.30 hs · turno tarde · Ciclo Cuerpo Expansivo",
-   "imagen": "placas/2026-12-04/07-te-voy-a-hacer-bailar.jpg"
+   "imagen": "placas/2026-12-04/07-te-voy-a-hacer-bailar.jpg",
+   "turno": "tarde",
+   "horario": "18:30",
+   "parte": "",
+   "titulo": "Te voy a hacer bailar",
+   "quien": "Dir. Mariana Ríos · Música Dj Acua",
+   "ciclo": "Cuerpo Expansivo",
+   "mini": "placas/2026-12-04/mini/07-te-voy-a-hacer-bailar.jpg"
   },
   {
    "nombre": "Brindis de cierre · Dj Acua y Dj Locyfer",
    "detalle": "19 a 20 hs · Ciclo Conexión Sonora",
-   "imagen": "placas/2026-12-04/08-brindis-de-cierre-dj-acua-y-dj-locyfer.jpg"
+   "imagen": "placas/2026-12-04/08-brindis-de-cierre-dj-acua-y-dj-locyfer.jpg",
+   "turno": "tarde",
+   "horario": "19:00 – 20:00",
+   "parte": "",
+   "titulo": "Brindis de cierre",
+   "quien": "Dj Acua y Dj Locyfer",
+   "ciclo": "Conexión Sonora",
+   "mini": "placas/2026-12-04/mini/08-brindis-de-cierre-dj-acua-y-dj-locyfer.jpg"
   }
- ]
+ ],
+ "turnos": {
+  "mañana": "9 a 11.30 hs",
+  "tarde": "15 a 20 hs"
+ }
 }

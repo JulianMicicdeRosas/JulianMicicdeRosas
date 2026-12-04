@@ -65,21 +65,27 @@ export class ConfigPanel {
     const el = document.createElement('div');
     el.id = 'config';
     if (this.remoto) el.classList.add('remoto');
+    // simple: sólo el line-up del día (placas por turno y horario) y lo básico; «Ajustes ▸» muestra todo lo demás
+    this.avanzado = false;
+    try {
+      this.avanzado = localStorage.getItem('panelC_avanzado') === '1';
+    } catch {}
+    el.classList.toggle('simple', !this.avanzado);
+    this.lineup = {}; // carpeta de placas → placas.json (turno, horario, título, miniatura)
+    this.activeKey = '';
     el.innerHTML = `
-      <header><h1><span data-pres-title>FLAT</span> · operación</h1><span class="saved" data-saved></span><button data-act="close">Cerrar (C)</button></header>
-      <section>
-        <h2>Atajos</h2>
-        <dl class="keys">${SHORTCUTS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      <header><h1><span data-pres-title>FLAT</span> · operación</h1><span class="saved" data-saved></span><button data-act="avanzado" title="todo lo demás: cronograma, artistas, micrófono, imagen, logos…">Ajustes ▸</button><button data-act="close">Cerrar (C)</button></header>
+      <section class="principal">
         <div class="state">Estado: <b data-state>—</b></div>
         <p class="hint warn" data-notice></p>
-        <h2>Escena</h2>
         <div class="escena" data-escena></div>
-        <p class="hint">Lo mismo que las teclas: el loop, una placa (artista o disertante), sólo palabras (0) o el cierre.
-        Los nombres de las placas se cargan en «Artistas» o con el «Cronograma del día».</p>
         <div class="row rec">
           <button data-act="record" class="rec-on">● Grabar (S)</button>
           <button data-act="stop" class="rec-off">■ Detener (P)</button>
         </div>
+        <details class="atajos"><summary>Atajos de teclado</summary>
+          <dl class="keys">${SHORTCUTS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+        </details>
       </section>
       <section>
         <h2>Curaduría</h2>
@@ -474,6 +480,7 @@ export class ConfigPanel {
     this.fileInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
 
     el.addEventListener('click', (ev) => this._click(ev));
+    if (this.avanzado) el.querySelector('[data-act="avanzado"]').textContent = 'Ajustes ▾';
     el.addEventListener('input', (ev) => this._input(ev));
     el.addEventListener('change', (ev) => this._input(ev));
   }
@@ -495,16 +502,60 @@ export class ConfigPanel {
   }
 
   // ── render ───────────────────────────────────────────────────────────────
-  /** Botonera «Escena»: loop, pasos del loop, placas con nombre, tecla 0 y cierre. */
+  /** La tecla que está en pantalla (se resalta en el line-up). */
+  setActiveKey(k) {
+    this.activeKey = k;
+    this._renderEscena(this.getSettings().artists || []);
+  }
+
+  /** Datos del line-up de una placa (de placas/<fecha>/placas.json): turno, horario, título, miniatura. */
+  _placaInfo(imagen) {
+    if (!imagen) return null;
+    const dir = imagen.replace(/\/[^/]+$/, '');
+    if (!(dir in this.lineup)) {
+      this.lineup[dir] = null;
+      fetch(`${dir}/placas.json`, { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!j) return;
+          this.lineup[dir] = j;
+          this._renderEscena(this.getSettings().artists || []);
+        })
+        .catch(() => {});
+    }
+    const j = this.lineup[dir];
+    const p = j?.placas?.find((x) => x.imagen === imagen);
+    return p ? { ...p, turnos: j.turnos || {} } : null;
+  }
+
+  /** Botonera «Escena»: el line-up del día como en el PDF (placas por turno y horario) + escucha, loop y cierre. */
   _renderEscena(artists) {
     const box = this.$('[data-escena]');
     if (!box) return;
+    const on = (k) => (this.activeKey === k ? ' on' : '');
+    const t = (k) => (k === 'arrowleft' ? '←' : k === 'arrowright' ? '→' : k.toUpperCase());
+    const b = (k, txt, cls = '') => `<button data-act="tecla" data-k="${esc(k)}" class="${cls}${on(k)}" title="tecla ${esc(t(k))}">${txt}</button>`;
     const placas = artists
-      .map((a, i) => ({ k: artistKey(a, i), n: String(a?.name || '').trim() }))
+      .map((a, i) => ({ k: artistKey(a, i), n: String(a?.name || '').trim(), info: this._placaInfo(a?.imagen), img: a?.imagen || '' }))
       .filter((x) => x.k && x.n);
-    const b = (k, txt, cls = '') => `<button data-act="tecla" data-k="${esc(k)}" class="${cls}" title="tecla ${esc(k === 'arrowleft' ? '←' : k === 'arrowright' ? '→' : k.toUpperCase())}">${esc(txt)}</button>`;
-    const html = `<div class="row">${b('l', 'Loop (L)')}${b('arrowleft', '← paso')}${b('arrowright', 'paso →')}${b('0', 'Sólo palabras (0)')}${b('z', 'Cierre (Z)')}</div>
-      <div class="row placas">${placas.map((x) => b(x.k, `${x.k.toUpperCase()} · ${x.n}`)).join('') || '<span class="unit">Sin placas: cargar nombres en «Artistas».</span>'}</div>`;
+    const grupos = [];
+    for (const x of placas) {
+      const g = x.info?.turno ? `Turno ${x.info.turno}` : 'Placas';
+      let G = grupos.find((y) => y.g === g);
+      if (!G) grupos.push((G = { g, hs: x.info?.turnos?.[x.info.turno] || '', items: [] }));
+      G.items.push(x);
+    }
+    const item = (x) => {
+      const i = x.info;
+      const mini = i?.mini || x.img;
+      const h = i ? [i.horario, i.parte].filter(Boolean).join(' · ') : '';
+      return b(x.k, `<span class="lu-k">${esc(t(x.k))}</span>${mini ? `<img src="${esc(mini)}" alt="" loading="lazy">` : ''}
+        <span class="lu-tx">${h ? `<span class="lu-h">${esc(h)}</span>` : ''}<b>${esc(i?.titulo || x.n)}</b>${i?.quien ? `<span class="lu-q">${esc(i.quien)}</span>` : ''}</span>`, 'lu');
+    };
+    const html = `<div class="lu-base">${b('0', '<b>Escucha</b><span>sólo palabras · 0</span>', 'grande')}${b('l', '<b>Loop</b><span>logos · L</span>', 'grande')}${b('z', '<b>Cierre</b><span>logo FLAT · Z</span>', 'grande')}</div>
+      <div class="lu-paso">${b('arrowleft', '← paso del loop')}${b('arrowright', 'paso del loop →')}</div>
+      ${grupos.map((G) => `<h3 class="lu-turno">${esc(G.g)}${G.hs ? ` <span>${esc(G.hs)}</span>` : ''}</h3><div class="lu-lista">${G.items.map(item).join('')}</div>`).join('')
+        || '<p class="hint">Sin placas cargadas: «Ajustes ▸» → «Cronograma del día» → «Usar estas placas».</p>'}`;
     if (box.innerHTML !== html) box.innerHTML = html;
   }
 
@@ -1193,6 +1244,14 @@ export class ConfigPanel {
       [arr[i], arr[j]] = [arr[j], arr[i]];
     };
     if (act === 'close') this.toggle(false);
+    else if (act === 'avanzado') {
+      this.avanzado = !this.avanzado;
+      this.el.classList.toggle('simple', !this.avanzado);
+      ev.target.textContent = this.avanzado ? 'Ajustes ▾' : 'Ajustes ▸';
+      try {
+        localStorage.setItem('panelC_avanzado', this.avanzado ? '1' : '0');
+      } catch {}
+    }
     else if (act === 'pick-input' && ev.shiftKey) {
       // Shift + clic: segunda entrada (sumada); sobre la que ya era segunda, la saca
       const ch = +ev.target.closest('button').dataset.ch;
@@ -1227,7 +1286,11 @@ export class ConfigPanel {
     else if (act === 'down') this._commit((s) => move(s[list], +1));
     else if (act === 'del') this._commit((s) => s[list].splice(i, 1));
     else if (act === 'reset-prompt') this._commit((s) => (s.prompt_estetica = ''));
-    else if (act === 'tecla') this.onKey?.(ev.target.closest('[data-k]').dataset.k);
+    else if (act === 'tecla') {
+      const k = ev.target.closest('[data-k]').dataset.k;
+      if (!k.startsWith('arrow')) this.setActiveKey(k);
+      this.onKey?.(k);
+    }
     else if (act === 'lest-color') this._commit((s) => (s.loop_estilo = { ...(s.loop_estilo || {}), color_particulas: ev.target.dataset.color.toLowerCase() }));
     else if (act === 'swatch') this._commit((s) => (s.marca = { ...(s.marca || {}), acento: ev.target.dataset.color.toUpperCase() }));
     else if (act === 'open-logos') this.onOpenFolder?.('logos');

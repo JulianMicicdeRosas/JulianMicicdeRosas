@@ -19,6 +19,18 @@ const arg = (k, d) => {
 // ── Conexión Sonora · noche de cierre · MMAMM · 4/12/2026 ─────────────────────────────────────────────────────
 // fotos: [archivo, x0, y0, x1, y1, nombre] en píxeles de la diapositiva (1080 × 1920)
 const LIMA = '#ccff00';
+// line-up del día (PDF + www.flatfestival.org): lo usa el panel C para mostrar las placas por turno y horario
+const LINEUP = [
+  ['mañana', '09:00 – 10:00', 'Parte 1', 'Clínica de VJ e imagen en tiempo real', 'Munir Ots, Acolor y Dogrush', 'Ciclo Refracción'],
+  ['mañana', '10:00 – 11:30', 'Parte 2', 'Presentación oficial Ableton Live 13', 'Mariano Trocca · Sunsetstrip, U. Champagnat y Arjaus', 'Conexión Sonora'],
+  ['mañana', '10:00 – 11:30', 'Parte 2', 'Entrevista', 'Soundexile', 'Conexión Sonora'],
+  ['tarde', '15:00 – 16:00', '', 'Clínica de imagen y diseño', 'Locyfer', 'Conexión Sonora'],
+  ['tarde', '16:00 – 16:45', '', 'Kamishibai, un viaje tejido en el tiempo', 'Proyecto Kö · Tamia Rivero, Camilo Vidal', 'Conexión Sonora'],
+  ['tarde', '17:00 – 18:15', '', 'Concierto de batería y piano', 'Francesca Remigi (IT) y Samuel Gapp (DE)', 'Conexión Sonora'],
+  ['tarde', '18:30', '', 'Te voy a hacer bailar', 'Dir. Mariana Ríos · Música Dj Acua', 'Cuerpo Expansivo'],
+  ['tarde', '19:00 – 20:00', '', 'Brindis de cierre', 'Dj Acua y Dj Locyfer', 'Conexión Sonora'],
+];
+const TURNOS = { 'mañana': '9 a 11.30 hs', tarde: '15 a 20 hs' };
 const DIA = {
   fecha: '2026-12-04',
   lugar: 'MMAMM - 4 DIC',
@@ -204,11 +216,22 @@ function html(p, origen) {
     });
     const archivo = `${String(i + 1).padStart(2, '0')}-${p.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}.jpg`;
     await page.screenshot({ path: path.join(destino, archivo), type: 'jpeg', quality: 90 });
-    lista.push({ nombre: p.nombre, detalle: `${p.hora.toLowerCase()} · ${p.ciclo}`, imagen: `placas/${DIA.fecha}/${archivo}` });
+    const [turno, horario, parte, titulo, quien, ciclo] = LINEUP[i] || [];
+    lista.push({ nombre: p.nombre, detalle: `${p.hora.toLowerCase()} · ${p.ciclo}`, imagen: `placas/${DIA.fecha}/${archivo}`,
+      ...(turno ? { turno, horario, parte, titulo, quien, ciclo } : {}), mini: `placas/${DIA.fecha}/mini/${archivo}` });
     console.log('  ✓', archivo);
   }
+  // miniaturas (640 px) para la botonera del panel C y la página de control
+  fs.mkdirSync(path.join(destino, 'mini'), { recursive: true });
+  const mini = await browser.newPage({ viewport: { width: 640, height: 249 } });
+  for (const x of lista) {
+    const f = x.imagen.split('/').pop();
+    const b64 = fs.readFileSync(path.join(destino, f)).toString('base64');
+    await mini.setContent(`<body style="margin:0"><img src="data:image/jpeg;base64,${b64}" style="width:640px;display:block">`);
+    await mini.screenshot({ path: path.join(destino, 'mini', f), type: 'jpeg', quality: 82 });
+  }
   await browser.close();
-  fs.writeFileSync(path.join(destino, 'placas.json'), JSON.stringify({ fecha: DIA.fecha, titulo: 'Conexión Sonora · noche de cierre', placas: lista }, null, 1) + '\n');
+  fs.writeFileSync(path.join(destino, 'placas.json'), JSON.stringify({ fecha: DIA.fecha, titulo: 'Conexión Sonora · noche de cierre', turnos: TURNOS, placas: lista }, null, 1) + '\n');
   console.log(`${lista.length} placas en ${path.relative(ROOT, destino)}`);
 })().catch((e) => {
   console.error(e);

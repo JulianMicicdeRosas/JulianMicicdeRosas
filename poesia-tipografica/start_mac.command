@@ -178,6 +178,20 @@ else
   open "$URL"
 fi
 
+# FLAT_PRUEBA=1 (probar_mac.command): además abre la página del público y la de control, para probar todo junto
+if [ -n "${FLAT_PRUEBA:-}" ]; then
+  WEB="$(sed -n 's/^[[:space:]]*DIFUSION_URL[[:space:]]*=[[:space:]]*//p' .env 2>/dev/null | tr -d '"'"'"'\r' | tail -1)"
+  WEB="${WEB:-https://elzorroazul.studio/charlas-sys}"
+  sleep 4
+  open "${WEB%/}/" ; sleep 1; open "${WEB%/}/control/"
+  say "Prueba: tres ventanas"
+  echo "  1. El show (ventana de Chrome): tecla C → line-up del día; probá 1…8, 0 (escucha), L (loop), Z (cierre)."
+  echo "  2. ${WEB%/}/  (contraseña del público): tiene que decir EN VIVO y seguir lo que hace el show."
+  echo "  3. ${WEB%/}/control/  (contraseña de control): tocá una placa y mirá que cambie el show."
+  grep -q '^[[:space:]]*DIFUSION_CLAVE[[:space:]]*=[^[:space:]]' .env 2>/dev/null \
+    || echo "  [!] Falta DIFUSION_CLAVE en .env: la página va a decir «la sala no está transmitiendo» (correr el actualizador)."
+fi
+
 say "En marcha. Teclas en la ventana del show: C panel · tecla de cada artista · S grabar · T palabras · L loop."
 echo "Para apagar: cierra esta ventana o Ctrl+C. Para salir del kiosk: Cmd+Q en Chrome."
 wait

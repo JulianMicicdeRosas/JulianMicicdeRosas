@@ -111,7 +111,11 @@ const must = (cond, msg) => {
   start('openai-simulado', PY, [path.join(__dirname, 'fake_openai.py'), path.join(OUT, 'openai-simulado.registro.log'), path.join(__dirname, 'composiciones.json')]);
   await waitPort(8088, 'el PHP local');
   await waitPort(9970, 'el OpenAI simulado');
-  const backend = start('backend', PY, ['server.py', '--env', envFile, '--audio-archivo', wav], { env: { FLAT_DIR: path.join(TMP, 'Ciclo FLAT'), CRONOGRAMA_URL: 'http://127.0.0.1:9/no-hay' } });
+  // ajustes propios de la prueba: sin las placas automáticas del día (el día de unas diapositivas pisarían los nombres)
+  const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const ajustes = path.join(TMP, 'ajustes.json');
+  fs.writeFileSync(ajustes, JSON.stringify({ placas_auto: hoy }));
+  const backend = start('backend', PY, ['server.py', '--env', envFile, '--audio-archivo', wav, '--settings', ajustes], { env: { FLAT_DIR: path.join(TMP, 'Ciclo FLAT'), CRONOGRAMA_URL: 'http://127.0.0.1:9/no-hay' } });
   start('frontend', process.execPath, [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--port', '5173', '--strictPort', '--host', '127.0.0.1']);
   await waitPort(8765, 'el backend');
   await waitPort(5173, 'el frontend');
@@ -124,6 +128,8 @@ const must = (cond, msg) => {
   const ctl = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage(); // la página de control, desde otra computadora
   const errores = [];
   for (const [n, p] of [['sala', sala], ['espectador', ver], ['control', ctl]]) p.on('pageerror', (e) => errores.push(`${n}: ${e.message}`));
+  // el panel C arranca simple (sólo el line-up); las pruebas usan también los ajustes de «Ajustes ▸»
+  for (const p of [sala, ctl]) await p.addInitScript(() => localStorage.setItem('panelC_avanzado', '1'));
   const until = async (page, fn, secs, what, arg) => {
     for (let i = 0; i < secs * 2; i++) {
       if (await page.evaluate(fn, arg)) return;

@@ -809,3 +809,16 @@ https://raw.githubusercontent.com/JulianMicicdeRosas/JulianMicicdeRosas/charlas-
 la copia encima sin tocar `.env`, ajustes, grabaciones ni dependencias (lo reemplazado queda en `respaldos/`),
 agrega `DIFUSION_URL`/`DIFUSION_CLAVE` al `.env` desde `charlas-sys-claves.txt` si faltan, y suma los logos
 nuevos a `Documentos/Ciclo FLAT/logos/<grupo>`. Además crea en el escritorio el ícono «Poesía Tipográfica (FLAT)» (logo de FLAT, `icono/`) que abre el show; si ya había un ícono que apuntaba a otra variante del arranque (13480, 8400, 1920x690…), la respeta. Después: cerrar el show y volver a abrirlo con ese ícono.
+
+## Panel C simple: el line-up del día
+
+El panel C (y la página de control `charlas-sys/control`) arranca simple: tres botones grandes —**Escucha** (0),
+**Loop** (L), **Cierre** (Z)— y debajo el line-up del día como en el PDF, por turno y horario, con la miniatura de cada
+placa (tecla 1 … 8). La placa en pantalla queda resaltada. Todo lo demás (cronograma, artistas, micrófono, imagen,
+logos…) está en **«Ajustes ▸»**. Los turnos, horarios y títulos salen de `public/placas/<fecha>/placas.json`
+(campos `turno`, `horario`, `parte`, `titulo`, `quien`, `mini`; los escribe `tools/placas_dia.cjs`).
+
+## Probar todo en la Mac
+
+`probar_mac.command` (o el ícono «Poesía Tipográfica (FLAT) · probar todo» que deja el actualizador) arranca el show
+en una ventana y abre la página del público y la de control, para probar la secuencia completa en una sola compu.
